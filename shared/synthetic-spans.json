@@ -1,0 +1,11 @@
+[
+  {"valid":true,"ref":{"source_id":"s1","start":0,"end":1,"quote":"🌱"}},
+  {"valid":true,"ref":{"source_id":"s1","start":2,"end":14,"quote":"Café वेबसाइट"}},
+  {"valid":false,"ref":{"source_id":"s1","start":2,"end":6,"quote":"Café"}},
+  {"valid":false,"ref":{"source_id":"s1","start":3,"end":15,"quote":"Café वेबसाइट"}},
+  {"valid":false,"ref":{"source_id":"unknown","start":0,"end":1,"quote":"🌱"}},
+  {"valid":false,"ref":{"source_id":"s1","start":-1,"end":1,"quote":"🌱"}},
+  {"valid":false,"ref":{"source_id":"s1","start":0,"end":0,"quote":""}},
+  {"valid":false,"ref":{"source_id":"s2","start":0,"end":11,"quote":"No orders."}},
+  {"valid":false,"ref":{"source_id":"s2","start":0.5,"end":2,"quote":"No"}}
+]

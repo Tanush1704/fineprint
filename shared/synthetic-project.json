@@ -1,0 +1,48 @@
+{
+  "schema_version": "1",
+  "project": {"id":"p1","title":"Synthetic test data · Café"},
+  "version": 1,
+  "revisions": [{
+    "version": 1,
+    "event": {
+      "id":"e1","base_version":0,"kind":"Add","affected_ids":["site","style","date","orders"],
+      "change_id":null,"reason":"Synthetic initial request and conflicting reply"
+    },
+    "snapshot": {
+      "sources": [
+        {"id":"s1","origin":"Client","text":"🌱 Café वेबसाइट. Modern. Orders."},
+        {"id":"s2","origin":"Client","text":"No orders."}
+      ],
+      "requirements": [
+        {
+          "id":"site","category":"deliverable","claim":"Café वेबसाइट","classification":"Confirmed",
+          "origin":"Client","lifecycle":"Active","review":"Approved","parent_id":null,
+          "evidence":[{"source_id":"s1","start":2,"end":14,"quote":"Café वेबसाइट"}]
+        },
+        {
+          "id":"style","category":"design","claim":"Modern","classification":"Unclear",
+          "origin":"Client","lifecycle":"Active","review":"Pending","parent_id":"site",
+          "evidence":[{"source_id":"s1","start":16,"end":22,"quote":"Modern"}]
+        },
+        {
+          "id":"date","category":"deadline","claim":"Launch date","classification":"Missing",
+          "origin":"Freelancer","lifecycle":"Active","review":"Pending","parent_id":null,"evidence":[]
+        },
+        {
+          "id":"orders","category":"feature","claim":"Ordering","classification":"Conflict",
+          "origin":"Client","lifecycle":"Active","review":"Pending","parent_id":"site",
+          "evidence":[{"source_id":"s1","start":24,"end":30,"quote":"Orders"},
+                      {"source_id":"s2","start":0,"end":9,"quote":"No orders"}]
+        }
+      ],
+      "dependencies":[{"requirement_id":"date","prerequisite_id":"site"}],
+      "groups":[{"id":"g","requirement_id":"style","mode":"Exclusive"}],
+      "alternatives":[
+        {"id":"a","group_id":"g","label":"Typography","impact":"Revise type scale","origin":"AI","lifecycle":"Proposed","member_ids":[]},
+        {"id":"b","group_id":"g","label":"Motion","impact":"Design transitions","origin":"AI","lifecycle":"Proposed","member_ids":[]}
+      ],
+      "questions":[{"id":"q","version":1,"text":"What should feel modern?","group_id":"g"}],
+      "changes":[]
+    }
+  }]
+}

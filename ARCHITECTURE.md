@@ -1,6 +1,6 @@
-# Architecture proposal
+# Fineprint architecture
 
-Only GET /health and a connectivity page exist at CP-00. Everything below describes future checkpoints.
+CP-01 implements the offline domain and contract checks. GET /health remains the only application endpoint. Runtime processing, views and storage below are planned.
 
 ## Boundaries
 
@@ -8,19 +8,44 @@ React and TypeScript own a local project snapshot. One reducer applies validated
 
 Stateless FastAPI with Pydantic validates proposed transitions and isolates model credentials. Planned POST /analyse and /reply accept bounded source and relevant project context with a base revision. Return proposed operations and reasons. Discard stale responses. Vite proxies health locally. For Vercel and Render configure routing and explicit allowed origins before release.
 
-## Proposed records
+## Implemented v1 contract
 
-| Record | Fields and invariants |
-| --- | --- |
-| Project | ID, schema version, head revision, source and revision indexes, draft |
-| Source | Stable ID, request or reply origin, immutable text, version, timestamp |
-| Evidence | Source ID/version, half-open Unicode code-point bounds, exact quote, optional question version and option text |
-| Requirement revision | Stable requirement ID, revision ID, predecessor, category, claim, origin, status, evidence list, review state, activity, conflict references |
-| Edge | Versioned endpoints, prerequisite, exclusion or compatibility relation. Reject dangling links, self-dependencies and prerequisite cycles |
-| Decision | Question ID/version, exact wording, immutable option IDs/text, conditional impacts, selection mode, priority factors |
-| Change event | Base revision, proposed changes, affected IDs, evidence, approval or rejection, time and prior revision references |
+[Complete synthetic JSON](shared/synthetic-project.json) · [Pydantic authority](backend/app/domain.py) · [Generated TypeScript](frontend/src/domain.generated.ts)
 
-Independent nodes have no prerequisite. Use a stable primary parent for display and cross-links for additional dependencies. Never duplicate a requirement to draw it. Traverse affected descendants for review on changes. Do not invalidate unrelated decisions. Preserve inactive paths. Undo appends a restorative revision. Draft wording remains distinct from confirmed claims.
+```mermaid
+flowchart LR
+  State[ProjectState] --> Project
+  State -->|ordered| Revision
+  Revision --> RevisionEvent
+  Revision --> Snapshot
+  Snapshot --> Requirement
+  Snapshot --> SourceMessage
+  Requirement --> Evidence --> SourceMessage
+  Requirement -->|visual parent| Requirement
+  Snapshot --> Dependency -->|dependent and prerequisite| Requirement
+  Snapshot --> DecisionGroup --> Requirement
+  Snapshot --> Alternative --> DecisionGroup
+  Alternative -->|zero or more members| Requirement
+  Snapshot --> Question --> DecisionGroup
+  Snapshot --> ProposedChange -->|target or candidate| Requirement
+  RevisionEvent -->|optional change ID| ProposedChange
+```
+
+### Wire format and identity
+
+JSON uses snake_case and schema_version "1". Reject unknown fields and versions. ProjectState.version equals the number of consecutive revisions starting at 1. The first event has base 0. Each revision contains its event and a complete immutable snapshot. Read the last snapshot for current state. Append against the current head, never replace history. Persisting that comparison atomically belongs to CP-09. These checks cannot detect replacement of a whole file by a different valid history.
+
+IDs are opaque, unique within a project across entity kinds and independent of claim, label and position. Requirement revisions are addressed by (project, version, requirement ID). Retain old requirements as inactive. A message ID names one immutable text and origin, so no separate source version is needed. Timestamps, priority factors, editable drafts and coded reply bindings are deferred until used. Whole snapshots simplify recovery and historical comparison but repeat data and revalidate history on append.
+
+### State rules
+
+- Confirmed requires Client, Approved, Active or Inactive and at least one exact client span. Approved is reserved for Confirmed. Inactivation preserves evidence. Only active confirmations are eligible for current scope.
+- Unclear client claims require a phrase. Missing carries no evidence. Conflict is now a distinct classification with at least two distinct client spans. Distinct spans alone cannot establish contradiction. Earlier classifications remain in history.
+- Other classifications are Pending or Rejected. Rejected implies Inactive. AI suggestions stay Proposed or Inactive, except that an identified Missing gap may be Active. Active alternatives represent client choices only. They never confirm member requirements. An AI option is a proposal, not evidence.
+- Evidence uses zero-based, half-open Unicode code-point ranges on unmodified text. Python slices and TypeScript Array.from agree. No normalisation, trimming, repair or UTF-16 indexing. Check bounds before slicing. Exact matching establishes provenance only. Semantic review is CP-03.
+- A nullable parent_id gives each requirement at most one visual parent. Roots attach to the project. Directed dependency pairs point to prerequisites. Each graph separately rejects cycles including self-links. Opposite edges in different graphs are allowed. Group mode limits active alternatives to one for Exclusive, with no such limit for Compatible. Empty groups and empty member lists support lazy expansion. No automatic sibling or descendant mutation.
+- Events describe additions, clarifications, proposals, approval, rejection, activation, deactivation, conflict and supersession. Include changed entity IDs after initialisation. Dependency pairs are compared between snapshots. Pending proposals name their creation base and keep immutable payloads. Approve against the immediately following head or reissue after intervening revisions. Stale proposals can still be rejected. Events are records, not an executable diff or full review workflow. Future undo appends a restoration.
+- Pydantic frozen records and tuples enforce runtime integrity. backend/contracts.py translates the required-field JSON Schema subset into readonly TS. Pytest compares generated output byte for byte. Extend the generator before using new schema constructs. Static TS does not validate untrusted JSON or enforce cross-record rules. Frontend evidence helpers freeze source copies and check spans. Validate external snapshots with Pydantic before use. No second dependency or handwritten TS model set.
 
 ## Processing and safeguards
 

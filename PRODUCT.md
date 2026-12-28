@@ -1,0 +1,27 @@
+# Fineprint — Clarity before commitment
+
+TwoBrainCells · HackTheFuture · BriefReady Project Brief Review
+
+Solo freelancers and small studios need a shared definition of work before quoting. Clients should be able to answer in their existing chat, without an account. Reduce clarification rounds and time to a usable brief. An editable draft must be useful before every decision is resolved.
+
+## Workflow
+
+1. Paste an initial request. Preserve it verbatim. Extract objectives, deliverables, features, constraints, exclusions, dates, responsibilities, content ownership, budget and acceptance criteria where applicable.
+2. Review the upward-growing scope tree alongside the live brief. Confirmed means the evidence supports the exact claim and required review has passed. Unclear means partial, qualified, ambiguous or disputed support. Link both to exact source phrases wherever present. Missing means a relevant decision is absent. Never manufacture evidence. Withhold unsupported candidates from confirmed scope.
+3. Ask the highest-impact question first. Allow reordering, explain priority and copy concise questions with optional choices. Avoid asking about resolved facts. Users send them themselves.
+4. Paste replies and review changes in context. Iterate without losing prior decisions. Copy or edit the brief at any point. Keep “To be confirmed” in copied drafts for open decisions. Generate the checklist from active confirmed deliverables only. A broad deliverable may be confirmed while its method remains open.
+5. Save locally, recover revisions, export and explicitly reset local data. No automatic messages, legal acceptance or client identity verification.
+
+## Three integrated improvements
+
+**Split View** opens materially different interpretations on demand. Provide neutral choices, conditional practical differences and a free-text Other route. Distinguish mutually exclusive from compatible choices. No speculative simulations, implied commitments or invented estimates. Preserve rejected options as inactive.
+
+**Redline** proposes additions, removals, replacements and conflicts from replies. Show old and proposed wording, evidence and affected branches. Review reply changes before applying them. Keep the prior approval in history. Resolve contradictions explicitly. Support rejection and undo. Preserve unrelated confirmations and recheck dependent claims without automatically accepting children.
+
+**On Record** checks exact evidence and meaning, including actor, quantity, polarity, modality, dates and conditions. Separate source statements, model proposals, assumptions and manual edits. Formatting may retain proof. Meaning changes require a new revision and fresh verification. A user's approval alone cannot create client evidence.
+
+## Examples and evaluation
+
+“Online ordering” supports ordering but leaves checkout and payment open. “Not required” does not mean prohibited. A reply selecting checkout leaves payment undecided. A date without a year retains the missing year.
+
+Round 1 targets, still unmeasured, include a 25% reduction in median preparation time in a paired comparison. Track clarification rounds, errors and usability as described in ROADMAP.md. Obtain consent, anonymise examples and publish limitations.

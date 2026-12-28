@@ -1,0 +1,25 @@
+# Checkpoints
+
+Run README checks and focused regression tests before integrating each branch. Review the diff, update disclosures and record actual results. Tag successful main commits once. Add Playwright once user journeys exist. Keep development inside the official round and stop at the authorised checkpoint.
+
+| CP | Acceptance gate | Verification |
+| --- | --- | --- |
+| 00 | Reproducible foundation, policies and reference-based design | Lint, type check, build, unit tests and live proxied health check |
+| 01 | Versioned graph, evidence, sources and revisions have matching Python and TS contracts | Shared valid and invalid fixtures, Unicode spans, broken IDs, cycles and immutable history |
+| 02 | Adapter returns typed initial analysis candidates without mutating state | Contract tests for malformed data, timeout, quota, bounded retries and no-provider fallback |
+| 03 | On Record gates confirmation on exact spans, meaning and review | Negations, contradictions, conditions, quantities, speculation and unsupported edits |
+| 04 | Dependencies and alternatives distinguish exclusive and compatible options. Questions prioritise downstream impact | Graph traversal, score, tie, reordering and no implied confirmation tests |
+| 05 | Organic SVG tree lays out automatically and supports pan, zoom, fit and expansion | Playwright interaction, keyboard, collision and reference review |
+| 06 | Live editable brief, checklist, document, evidence and copy share one revision | Edit and copy with unresolved markers, selection sync and panel resizing |
+| 07 | Split View expands material choices only on demand | Verify no eager generation, conditional impacts, Other and inactive options |
+| 08 | Redline reviews replies, preserves history and supports undo | Coded and free replies, stale choices, conflicts, removals, dependency isolation and rollback |
+| 09 | IndexedDB saves locally with export, reset and recovery | Reload, interrupted writes, migration, corrupt data and export consistency |
+| 10 | Responsive, accessible workspace matches references | Desktop and narrow screen walkthroughs, keyboard, contrast, focus and reduced motion |
+| 11 | Reliability, privacy, security and feedback documented | Evaluate below, check no client text logs, key leakage, injection, rate or size bypass |
+| 12 | Usable deployment and Round 2 submission materials | Fresh install, live cross-origin workflow, fallback, disclosure, contribution and organiser checklist review |
+
+## Round 1 evaluation targets
+
+Two reviewers independently label 30 synthetic or consented requests and reconcile disagreements. Target ≥90% confirmed recall, ≥85% status accuracy, 100% exact quotes and zero unsupported confirmations. Use 15 replies and 10 edits, withholding every invalid case. Exercise timeout, 429 and malformed output with zero draft loss. Seek 3–5 discovery interviews and a paired manual comparison with five users, targeting at least four completions. Record counts, timing, clarification rounds, failures and limitations. Report unmet or untested targets honestly.
+
+Before submission, agree with the team which three substantial improvements remain for Round 3 under the current organiser rules. Preserve the three named Round 1 capabilities throughout.

@@ -1,0 +1,9 @@
+# Fineprint development policy
+
+- Check the [official HackTheFuture window](https://wecodecoders.in/events/hackthefuture) and local clock before development, commits and tags. Round 2 runs from 28 December 2026 10:00 IST until 1 January 2027 10:00 IST. Stop outside the permitted window. Check organiser updates before resuming.
+- Inspect the workspace and read PRODUCT.md, DESIGN.md, ARCHITECTURE.md, ROADMAP.md and the supplied references before design changes. Preserve user files. Start from scratch, importing no prior project code without explicit approval.
+- Work only on the authorised checkpoint. Stop after CP-00 for approval. Explain roadmap changes before proceeding. Consult the team before consequential product changes or paid dependencies. Record reversible engineering decisions.
+- Use a short-lived checkpoint branch from clean main. Test before integration, review the staged diff and secrets, commit chronologically under the actual contributor identity, fast-forward main when possible and annotate the verified commit with its CP-NN tag. Never move or reuse a checkpoint tag. Never backdate, fabricate history, force-push or perform destructive Git operations without permission. No push until the user provides and approves a remote.
+- Update docs/DISCLOSURES.md for significant AI assistance, dependencies, APIs, reused work and actual contributions. Report observed results and limitations. Never invent interviews, metrics or test results.
+- Keep secrets server-side and out of Git. No accounts, cloud sync, messaging integrations, vector stores or multi-agent systems. Avoid client text in logs, fixtures or commits. Prefer free dependencies.
+- One canonical graph drives all projections. Preserve immutable sources, review gates and history. Never promote implications, generated suggestions or edits without evidence. Test changes against the product invariants and accessibility requirements.

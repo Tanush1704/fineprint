@@ -9,6 +9,12 @@ Reviewed local Downloads references outside the repository on 29 December 2026
 
 No previous project code, third-party UI components or reference assets were bundled. React and React DOM render the connectivity page. Vite serves and builds it. TypeScript and React types check it. ESLint, @eslint/js, typescript-eslint and Vitest provide checks. FastAPI, Pydantic and Uvicorn serve health. Pytest, HTTPX and Ruff support verification. Exact resolved packages are in frontend/package-lock.json and backend/requirements.lock.
 
-Only the local GET /health API is used. No inference provider, external data service, hosting or paid dependency is enabled. The model in the proposal remains provisional. Record provider, terms, data flow, cost approval, component origin and actual contributor work when introduced.
+At CP-00 and CP-01 only the local GET /health API was used. No inference provider, external data service, hosting or paid dependency is enabled. The model in the proposal remains provisional. Record provider, terms, data flow, cost approval, component origin and actual contributor work when introduced.
 
 CP-01 used OpenAI Codex for domain design, Pydantic implementation, contract generation, synthetic fixtures, verification and documentation. The TypeScript generator is local project code using Pydantic JSON Schema and the Python standard library. No new packages, external APIs, previous project code or client data were used. All examples in shared/ are synthetic test inputs.
+
+CP-02 used OpenAI Codex for official documentation research, adapter and prompt design, implementation, synthetic cases, tests and documentation. HTTPX already in the lockfile now also handles provider HTTPS. No new SDK or paid service. No live model results are claimed. Tests use isolated HTTPX transports and synthetic data only.
+
+- Primary candidate [Groq GPT-OSS 120B](https://console.groq.com/docs/models) supports [strict schemas](https://console.groq.com/docs/structured-outputs) and reasoning. [Free limits](https://console.groq.com/docs/rate-limits) and [data controls](https://console.groq.com/docs/your-data) must be checked per organisation. Published throughput is not measured request latency.
+- Alternative [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) supports structured extraction with low latency positioning and a larger context. Check [project quotas](https://ai.google.dev/gemini-api/docs/rate-limits) and unpaid content terms before use.
+- [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) offers free daily allocation but [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) does not guarantee schema matching. No Cloudflare integration.

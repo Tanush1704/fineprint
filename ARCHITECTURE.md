@@ -1,12 +1,12 @@
 # Fineprint architecture
 
-CP-01 implements the offline domain and contract checks. GET /health remains the only application endpoint. Runtime processing, views and storage below are planned.
+CP-01 implements the offline domain and contract checks. CP-02 adds POST /analyse alongside GET /health. Live verification is pending. Views and storage remain planned.
 
 ## Boundaries
 
 React and TypeScript own a local project snapshot. One reducer applies validated changes. Derived selectors produce the tree, document, checklist, questions and export from the same revision. IndexedDB transactions will persist accepted changes, history and drafts locally. SVG paths and D3 layout utilities allow organic geometry without a node-card framework.
 
-Stateless FastAPI with Pydantic validates proposed transitions and isolates model credentials. Planned POST /analyse and /reply accept bounded source and relevant project context with a base revision. Return proposed operations and reasons. Discard stale responses. Vite proxies health locally. For Vercel and Render configure routing and explicit allowed origins before release.
+Stateless FastAPI with Pydantic validates proposed transitions and isolates model credentials. Initial analysis accepts only a source ID and text. Future /reply will require project context and a base revision. Return proposed operations and reasons. Discard stale responses. Vite proxies health locally. For Vercel and Render configure routing and explicit allowed origins before release.
 
 ## Implemented v1 contract
 
@@ -47,7 +47,7 @@ IDs are opaque, unique within a project across entity kinds and independent of c
 - Events describe additions, clarifications, proposals, approval, rejection, activation, deactivation, conflict and supersession. Include changed entity IDs after initialisation. Dependency pairs are compared between snapshots. Pending proposals name their creation base and keep immutable payloads. Approve against the immediately following head or reissue after intervening revisions. Stale proposals can still be rejected. Events are records, not an executable diff or full review workflow. Future undo appends a restoration.
 - Pydantic frozen records and tuples enforce runtime integrity. backend/contracts.py translates the required-field JSON Schema subset into readonly TS. Pytest compares generated output byte for byte. Extend the generator before using new schema constructs. Static TS does not validate untrusted JSON or enforce cross-record rules. Frontend evidence helpers freeze source copies and check spans. Validate external snapshots with Pydantic before use. No second dependency or handwritten TS model set.
 
-## Processing and safeguards
+## Planned processing and safeguards
 
 1. Warn before external processing and encourage redaction. Limit size and request rate. Treat text as untrusted data, escape output and avoid content logs or server persistence.
 2. A provider-independent adapter requests strict structured candidates. Validate enums, bounds, IDs and graph integrity before use. No model may write directly to state.
@@ -58,3 +58,12 @@ IDs are opaque, unique within a project across entity kinds and independent of c
 7. Apply approved changes atomically after revalidation. Recompute projections. Test rejection, undo, stale snapshots and failed writes.
 
 On transient failure retry at most once. For timeout, quota, malformed responses or no provider, retain source and draft. Offer local vague-term and date hints, gap templates, manual span selection, review and copy. No new automatic confirmation. No paid provider selected.
+
+## CP-02 initial extraction boundary
+
+POST /analyse → bounded UTF-8 JSON → AnalysisInput → Provider.extract → Extraction → deterministic citation resolution → unverified Analysis. No ProjectState input, write access, review approval, tool calling or fallback model. The assistant prompt is [v1](backend/app/analysis_v1.txt). System instructions and JSON-encoded client_text travel separately. Only the client text is sent from the input. Prompt injection and semantic errors remain possible.
+
+- The provider protocol accepts instructions, text and a generated schema. Groq uses strict chat completions, Gemini uses generateContent JSON schema. The portable schema inlines references and keeps required keys, types, enums and closed objects. Local Pydantic enforces additional constraints. A malformed candidate or unmatched quote rejects the batch. Empty extraction is valid for irrelevant input.
+- At most 24 findings and three missing decisions. Each claim carries a kind, explicit/implied/speculative/gap basis and one to three exact citations. Gap anchors identify the trigger only. Contradictions need two distinct quotes. Context must be immediately adjacent and exact. Overlapping repeats count. Ambiguous anchors are null, never guessed. CP-01 Evidence verifies resolved code-point offsets. All results require review, including exact matches. This separate contract cannot assign a canonical classification.
+- Up to 24 KiB per request, 4,000 code points of text, ten seconds to upload and ten valid requests per minute per worker. This shared cap is not distributed protection or a token budget. Fixed HTTPS hosts, no redirect following or environment proxies. At most 3,072 generation tokens, 128 KiB provider envelope and 15 seconds per attempt. One retry after 250 ms for timeouts, transport failures, HTTP 408/500/502/503/504 only. No automatic retry on quota, credentials, bad JSON or invalid claims.
+- Errors use 408/413/415/422 for input, 429 for rate or quota, 502 for upstream rejection or unsafe output, 503 for configuration or availability and 504 for provider timeout. Do not log bodies or keys. Responses include model, provider, attempts, elapsed milliseconds including retries and available token counts from the successful attempt only. No usage database. Future deployment needs explicit consent, access controls and redaction of platform logs.

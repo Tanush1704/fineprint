@@ -39,7 +39,13 @@ def run(recheck=False):
             return data if response.is_success else None
 
         for name, text, expected, opens, decision, reply, change in cases:
-            if recheck and name not in {"retail","education","injection","membership","agency"}:
+            if recheck and name not in {
+                "retail",
+                "education",
+                "injection",
+                "membership",
+                "agency",
+            }:
                 continue
             print(name, flush=True)
             data = send("/analyse/verified", source_id=name, text=text)

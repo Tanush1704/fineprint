@@ -110,7 +110,7 @@ def test_ambiguous_numbering(text, rev):
 
 
 def test_exclusive_inactive_reactivation_and_downstream():
-    s = run(project(), Stub(batch())).state
+    s = run(project("Only one ordering method"), Stub(batch())).state
     first, other = last(s).snapshot.alternatives
     s = run(s, target=other.id, action="select").state
     assert Graph(s).options[first.id].lifecycle == "Inactive"
@@ -303,3 +303,20 @@ def test_active_selection_label_and_evidence():
     parent = next(x for x in workspace(n).nodes if x.id == "method")
     assert parent.label == "Ordering method"
     assert parent.requirement.evidence[-1].quote == "We choose WhatsApp only."
+
+
+def test_unmapped_replacement_stays_one_reviewed_deliverable():
+    s = reply(
+        school(),
+        "Please change the portal to a mobile app.",
+        ("", "Addition", "deliverable"),
+    )
+    line = last(s).redlines[0]
+    assert (line.target, line.kind, line.outcome) == ("portal", "Amendment", "Pending")
+    assert last(s).snapshot.requirements == last(school()).snapshot.requirements
+    with pytest.raises(Failure):
+        reply(
+            school(),
+            "Please replace the website with a shop.",
+            ("", "Addition", "deliverable"),
+        )

@@ -40,7 +40,8 @@ Use one short plain-language sentence per explanation, scope impact and possible
 List at most two short potential dependencies and two unanswered questions per option. Use [] when none.
 Do not invent client facts, quotes, estimates, prices, effort, timelines, plans or unrelated features.
 Respect all confirmed constraints and exclusions. Never recommend excluded functionality.
-Use Exclusive only for competing sole methods of the same activity, ending each label with "only".
+Default to Compatible for channels that can coexist. Never invent a one-channel limit.
+Use Exclusive only if the customer explicitly requests a single method, ending each label with "only".
 Use Compatible for choices which can coexist. Never use "only" in compatible or uncertain labels.
 If the evidence is insufficient use Unknown. No forced exclusivity. Describe consequences conditionally and do not assign work as fact."""
 
@@ -122,7 +123,7 @@ class AttemptFailure(Failure):
 
 
 def payment_scope(context):
-    return re.search(r"\b(payments?|checkout|gateway)\b", str(context), re.IGNORECASE)
+    return re.search(r"\b(payments?|gateway)\b", context["decision"], re.IGNORECASE)
 
 
 def validate_options(options, context, existing, *, manual=False):
@@ -168,7 +169,7 @@ def validate_options(options, context, existing, *, manual=False):
             and not manual
             and not payment_scope(context)
             and re.search(
-                r"\b(payment gateway|payment processing|automated payments?|payment details|card details|charge cards?)\b",
+                r"\b(payments?|stripe|paypal|gateway|credit cards?|card details|charge cards?|transaction processing)\b",
                 text,
                 re.IGNORECASE,
             )
@@ -188,7 +189,15 @@ def validate_options(options, context, existing, *, manual=False):
     ):
         return "Unknown"
     if mode == "Exclusive" and not (
-        len(options.interpretations) > 1
+        any(
+            re.fullmatch(
+                r"(?:we (?:want|need) |choose |use )?(?:only one|a single|exactly one) (?:ordering |booking |contact |delivery )?(?:method|channel|option)[.!]?",
+                q.strip(),
+                re.IGNORECASE,
+            )
+            for q in context.get("wording", [])
+        )
+        and len(options.interpretations) > 1
         and all(
             re.search(r"\bonly$", s.label.strip(), re.IGNORECASE)
             and not re.search(
@@ -329,7 +338,14 @@ async def apply(command, provider_factory):
                 try:
                     async with asyncio.timeout(15):
                         completion = await provider.extract(
-                            PROMPT, payload, Options.model_json_schema()
+                            PROMPT
+                            + (
+                                "\nCompare intake channels only, such as a message or enquiry form. Stop at receipt of the request. Omit all downstream processing, financial steps and transaction terminology from EVERY field, including questions. No negative disclaimers."
+                                if "boundary" in request_context
+                                else ""
+                            ),
+                            payload,
+                            Options.model_json_schema(),
                         )
                 except TimeoutError:
                     raise AttemptFailure(

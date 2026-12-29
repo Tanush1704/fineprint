@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import split
+from .access import guard
 from .analysis import Analysis, AnalysisInput, Failure, analyse, decode
 from .domain import ProjectState, Text
 from .edit import Edit, Stale, Updated, revise
@@ -14,7 +15,8 @@ from .on_record import Verified, verify
 from .providers import configured
 from .scope import Ripple, ripple
 
-app = FastAPI(title="Fineprint")
+app = FastAPI(title="Fineprint", openapi_url=None)
+app.middleware("http")(guard)
 MAX_BODY = 24576
 # Shared budget per worker, independent of spoofable forwarding headers.
 recent = deque()

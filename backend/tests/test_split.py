@@ -13,10 +13,10 @@ from app.edit import Edit, revise
 from app.split import Command, apply
 
 
-def project():
+def project(method="Ordering method"):
     return state(
         [
-            ("method", "Ordering method", "feature", "Unclear"),
+            ("method", method, "feature", "Unclear"),
             ("site", "Website", "deliverable", "Confirmed"),
             ("activity", "Customers browse products", "feature", "Confirmed"),
             ("detail", "Order notifications", "feature", "Missing"),
@@ -76,12 +76,12 @@ def run(head, provider=None, target="method", action="explore", **kwargs):
 
 
 def test_cache_selection_ripple_and_reconsider():
-    original = project()
+    original = project("Only one ordering method")
     provider = Stub(batch())
     expanded = run(original, provider)
     assert len(provider.calls) == 1
     payload = provider.calls[0]
-    assert payload["wording"] == ["Ordering method"]
+    assert payload["wording"] == ["Only one ordering method"]
     assert "Private unrelated topic" not in str(payload)
     assert ["constraint", "Fixed budget"] in payload["confirmed"]
     assert ["exclusion", "Without online payments"] in payload["confirmed"]

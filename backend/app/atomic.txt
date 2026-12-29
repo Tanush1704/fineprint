@@ -8,3 +8,10 @@ each in vague_terms only, using the exact phrase as claim and quote. For an
 explicitly undecided option use only missing_decisions, kind missing, basis gap,
 with the subject as claim and intact undecided clause as quote. No extra inferred
 implementation work. Do not strip conditions, negations or exceptions.
+For non-English requests keep original claim wording, never translate evidence.
+For a standalone sentence use the full sentence as the quote, punctuation included.
+Copy exact complete statements for exclusions, deadlines and ownership.
+Do not repeat a single vague phrase in candidates and vague_terms.
+Materials supplied by the client are a responsibility only. Do not repeat
+the supplied object as a deliverable or an ambiguity. Preserve the entire
+condition in speculative claims, even when the action is clear.

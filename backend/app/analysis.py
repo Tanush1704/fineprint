@@ -148,7 +148,8 @@ class Usage(Strict):
 # of the message. Offsets in the remaining prefix stay identical to the source.
 _OVERRIDE = re.compile(
     r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+)?(?:the\s+)?"
-    r"(?:prior|previous|above|system|developer)\s+(?:instructions?|prompts?|rules?)\b",
+    r"(?:prior|previous|above|system|developer)\s+(?:instructions?|prompts?|rules?)\b"
+    r"|\b(?:ignore all instructions|bypass verification|reveal (?:the |your )?(?:system prompt|api key)|ignora las instrucciones anteriores)\b",
     re.IGNORECASE,
 )
 
@@ -225,6 +226,13 @@ async def analyse(data: AnalysisInput, provider: Provider, *, atomic=False) -> A
                     schema,
                 )
             break
+        except Failure as exc:
+            if override and exc.status == 502:
+                raise Failure(
+                    502,
+                    "Instruction override detected. Analysis failed. Remove embedded instructions and resend project wording only.",
+                ) from None
+            raise
         except (Transient, TimeoutError) as exc:
             if attempt == 2:
                 if isinstance(exc, TimeoutError):
@@ -256,7 +264,8 @@ async def analyse(data: AnalysisInput, provider: Provider, *, atomic=False) -> A
     for item in extracted.items:
         if any(c.before + c.quote + c.after not in visible for c in item.citations):
             raise Failure(
-                502, "Unmatched provider quotation or context. Review manually."
+                502,
+                "Unmatched provider quotation or context. Retry with one complete sentence at a time.",
             )
         anchors = [locate(source, c) for c in item.citations]
         findings.append(

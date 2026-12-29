@@ -156,7 +156,7 @@ def conflicts(*sources: SourceMessage):
 # Full-clause positive grammar. Unknown constructions and nonliteral paraphrases
 # can be assessed but are never automatically approved.
 COUNT = r"(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten)"
-OBJECT = rf"(?:(?:{COUNT})[- ]page |portfolio |bakery |business |company |personal )?(?:website|site|landing page|logo|brochure|dashboard|mobile app|app|portal|catalogue|store|blog|newsletter|report)|{COUNT} (?:pages|icons|screens|logos|reports|images)"
+OBJECT = rf"(?:(?:{COUNT})[- ]page |portfolio |bakery |business |company |personal )?(?:website|site|landing page|logo|brochure|dashboard|mobile app|app|portal|catalogue|store|blog|newsletter|report)|{COUNT} (?:pages|icons|screens|logos|reports|images|posters|flyers|illustrations)"
 BUILD = re.compile(
     rf"(?:please )?(?:build|create|design|deliver|develop|make|we need) (?:an? )?(?P<style>modern |simple |beautiful )?(?P<object>{OBJECT})(?: quickly| soon| asap)?"
 )
@@ -180,6 +180,48 @@ def literal(kind, claim, source, ref):
     # A list with a shared negative has a different meaning if split into positives.
     full = normalized(source)
     quoted = normalized(ref.quote)
+    # Only a complete, standalone sentence. Preserve the source language and actor.
+    if full == quoted:
+        if kind == "deliverable":
+            spanish = re.fullmatch(
+                r"necesitamos (?:una |un )?(aplicación móvil|sitio web|página web|catálogo)",
+                full,
+            )
+            if spanish and claim in {
+                full,
+                spanish[1],
+                full.removeprefix("necesitamos "),
+            }:
+                return spanish[1]
+        if (
+            kind == "responsibility"
+            and re.fullmatch(
+                r"(?:our (?:team|studio)|the client|we) (?:will|shall) (?:provide|supply) (?:the )?(?:photos|images|copy|text|videos|artwork)",
+                full,
+            )
+            and claim
+            in {
+                full,
+                full.replace(" supply ", " provide "),
+                full.replace(" provide ", " supply "),
+            }
+        ):
+            return ref.quote
+        if (
+            kind == "deadline"
+            and claim == full
+            and re.fullmatch(
+                r"(?:delivery|launch) (?:is due|must be completed) by [0-9]{4}-[0-9]{2}-[0-9]{2}",
+                full,
+            )
+        ):
+            from datetime import date
+
+            try:
+                date.fromisoformat(full.split()[-1])
+                return ref.quote
+            except ValueError:
+                return None
     relative = re.fullmatch(
         r"(.+) where (customers can (?:order online|place orders online))", full
     )
@@ -412,6 +454,9 @@ async def verify(
                 "modern",
                 "easy to use",
                 "intuitive",
+                "user-friendly",
+                "polished",
+                "urgently",
             ):
                 if quote == trigger and re.search(
                     r"\b" + trigger + r"\b", normalized(claim)

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -49,6 +50,9 @@ test('live synthetic Redline conversation', async ({ page: p }) => {
   const split = await send('scope/interpretations', 'Explore interpretations')
   const option = split.state.revisions.at(-1).snapshot.alternatives[0]
   const composer = p.getByLabel('Client reply')
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await button(p, 'Copy all').click()
+  expect(await p.evaluate(() => navigator.clipboard.readText())).toContain('1.')
   const choice = 'We choose ' + option.label + ' for ordering.'
   await composer.fill(choice)
   await shot(p, 'pasted')
@@ -79,6 +83,13 @@ test('live synthetic Redline conversation', async ({ page: p }) => {
   await button(p, 'Brief').click()
   await expect(p.locator('aside')).toContainText('five-page website')
   await shot(p, 'amended')
+  await expect(p.getByText('Saved locally', { exact: true })).toBeVisible()
+  await p.reload()
+  await expect(p.locator('aside')).toContainText('five-page website')
+  await p.locator('.exportmenu summary').click()
+  const download = p.waitForEvent('download')
+  await button(p, 'Download Markdown').click()
+  expect(await readFile(await (await download).path(), 'utf8')).toContain('five\\-page website')
   await p.getByRole('button', { name: /Redline · v/ }).click()
   await p.getByLabel('Revision history').selectOption(String(previous))
   await expect(p.locator('.historic')).toBeVisible()

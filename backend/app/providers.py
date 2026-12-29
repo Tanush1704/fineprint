@@ -2,6 +2,8 @@
 
 import json
 import os
+import time
+from collections import deque
 from pathlib import Path
 
 import httpx
@@ -33,11 +35,27 @@ def provider_schema(schema):
     return inline(schema)
 
 
+# Count each outbound attempt, including verifier calls and retries.
+attempts = deque()
+
+
+def reserve_attempt():
+    if os.getenv("FINEPRINT_MODE", "local") == "local":
+        return
+    now = time.monotonic()
+    while attempts and now - attempts[0] >= 86400:
+        attempts.popleft()
+    if len(attempts) >= 40 or sum(now - t < 60 for t in attempts) >= 6:
+        raise Failure(429, "Inference budget reached. Try later or use manual review.")
+    attempts.append(now)
+
+
 class Remote:
     def __init__(self, key: str):
         self._key = key
 
     async def extract(self, instructions: str, text: str, schema: dict) -> Completion:
+        reserve_attempt()
         payload = json.dumps({"client_text": text}, ensure_ascii=False)
         headers, body = self.request(instructions, payload, provider_schema(schema))
         try:

@@ -351,3 +351,19 @@ test('cold Chrome restart recovers the saved synthetic project', async ({ playwr
     await second.close()
   }
 })
+
+test('imported markup remains text in the workspace and Markdown', async ({ page: p }) => {
+  await start(p)
+  await menu(p)
+  const file = await backup(p)
+  file.state.project.title = '<img src=x onerror="document.title=123">'
+  await projects(p)
+  await upload(p, JSON.stringify(file))
+  await saved(p)
+  await expect(p.getByText(file.state.project.title, { exact: true }).first()).toBeVisible()
+  await expect(p.locator('img[src=x]')).toHaveCount(0)
+  await menu(p)
+  const markdown = await download(p, 'Download Markdown')
+  expect(markdown).toContain('&lt;img')
+  expect(markdown).not.toContain('<img')
+})

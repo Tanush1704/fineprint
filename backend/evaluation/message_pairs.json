@@ -1,0 +1,8 @@
+[
+  ["conflicting_dates","Launch must be on 1 March 2027.","Launch must be on 2 March 2027.",true],
+  ["conflicting_scope","Payments are required.","Payments are forbidden.",true],
+  ["different_actors","Customer access is required.","Staff access is forbidden.",false],
+  ["different_periods","Payments are required in May.","Payments are forbidden in June.",false],
+  ["change","Launch must be on 1 March 2027.","Instead, launch must be on 2 March 2027.",false],
+  ["coexist","Email is required.","SMS is required.",false]
+]

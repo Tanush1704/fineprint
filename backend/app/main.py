@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .analysis import Analysis, AnalysisInput, Failure, analyse, decode
+from .on_record import Verified, verify
 from .providers import configured
 
 app = FastAPI(title="Fineprint")
@@ -23,18 +24,15 @@ def health() -> Health:
     return Health(status="ok")
 
 
-@app.post(
-    "/analyse",
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {
-                "application/json": {"schema": AnalysisInput.model_json_schema()}
-            },
-        }
-    },
-)
-async def analyse_request(request: Request, response: Response) -> Analysis:
+INPUT = {
+    "requestBody": {
+        "required": True,
+        "content": {"application/json": {"schema": AnalysisInput.model_json_schema()}},
+    }
+}
+
+
+async def initial(request: Request, response: Response):
     if (
         request.headers.get("content-type", "").split(";")[0].strip().lower()
         != "application/json"
@@ -65,6 +63,21 @@ async def analyse_request(request: Request, response: Response) -> Analysis:
             raise HTTPException(429, "Local request limit reached. Wait one minute.")
         recent.append(now)
         response.headers["Cache-Control"] = "no-store"
-        return await analyse(data, provider)
+        return data, await analyse(data, provider), provider
+    except Failure as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+
+
+@app.post("/analyse", openapi_extra=INPUT)
+async def analyse_request(request: Request, response: Response) -> Analysis:
+    _, extraction, _ = await initial(request, response)
+    return extraction
+
+
+@app.post("/analyse/verified", openapi_extra=INPUT)
+async def verified_request(request: Request, response: Response) -> Verified:
+    data, extraction, provider = await initial(request, response)
+    try:
+        return await verify(data, extraction, provider)
     except Failure as exc:
         raise HTTPException(exc.status, exc.detail) from None

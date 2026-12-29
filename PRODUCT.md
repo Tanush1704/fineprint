@@ -25,3 +25,11 @@ Solo freelancers and small studios need a shared definition of work before quoti
 “Online ordering” supports ordering but leaves checkout and payment open. “Not required” does not mean prohibited. A reply selecting checkout leaves payment undecided. A date without a year retains the missing year.
 
 Round 1 targets, still unmeasured, include a 25% reduction in median preparation time in a paired comparison. Track clarification rounds, errors and usability as described in ROADMAP.md. Obtain consent, anonymise examples and publish limitations.
+
+## On Record for initial requests
+
+Review the verified revision and its candidate audit together. The confirmed scope includes only active, approved client statements. Show exclusions separately from requested deliverables. “Not required” leaves the option open. It does not mean forbidden. A supported core deliverable can coexist with unresolved wording about style or timing. A fact such as a five-page website never adds a particular page or an implied feature.
+
+The inspector can show the raw claim and its basis, exact source spans, verification method, review reason and the resulting requirement ID. Exact duplicates can share one requirement. An ambiguous or invalid citation stays in the audit without entering the brief. Proposed interpretations and human edits require new client support. A model verdict cannot grant approval.
+
+Show a partial-analysis warning whenever text was withheld. Preserve the entire original request, allow review of the withheld portion, and never infer missing requirements from it. Partial analysis produces no confirmed scope. Review and conflict resolution controls are future work.

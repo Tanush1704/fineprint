@@ -33,7 +33,7 @@ backend/.venv/bin/python backend/contracts.py --check
 npm --prefix frontend run lint
 npm --prefix frontend test
 npm --prefix frontend run build
-(cd backend && .venv/bin/ruff check app tests contracts.py evaluate.py && .venv/bin/python -m pytest -q && .venv/bin/python -m pip check)
+(cd backend && .venv/bin/ruff check app tests contracts.py evaluate.py semantic_eval.py && .venv/bin/python -m pytest -q && .venv/bin/python -m pip check)
 sh smoke.sh
 ```
 
@@ -56,3 +56,9 @@ Default is disabled. Never send confidential material. The selected external pro
 No API credits from a chat subscription are assumed. To disable analysis remove the key and set FINEPRINT_PROVIDER=disabled. Revoke exposed keys at the provider.
 
 See [CP-02 live verification](docs/CP-02-VERIFICATION.md) for measured results and prompt limitations.
+
+## Verify an initial request
+
+Use the same server configuration and JSON body as /analyse with POST /analyse/verified. Inspect state.revisions[0].snapshot.requirements for canonical scope, outcomes for decisions, extraction for original untrusted findings and verification for any additional model usage. Only confirmed active deliverables belong in a checklist. Check partial and extraction.withheld_from before presenting results. Keep the original response private because it contains the complete source.
+
+From the project root run `backend/.venv/bin/python backend/semantic_eval.py` for local synthetic classification checks. To send only fixed synthetic cases to Groq, verify free-only access and available quota first, then run `backend/.venv/bin/python -u backend/semantic_eval.py --live-free-groq`. The live check spaces three end-to-end requests and one two-candidate advisory probe by 61 seconds. No model output is substituted. See [verification notes](docs/CP-03-VERIFICATION.md).

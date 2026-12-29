@@ -20,3 +20,5 @@ CP-02 used OpenAI Codex for official documentation research, adapter and prompt 
 - [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) offers free daily allocation but [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) does not guarantee schema matching. No Cloudflare integration.
 
 On 29 December 2026 Codex assisted with real Groq GPT-OSS 120B calls using only the predefined synthetic dataset, rubric review, prompt revisions, the instruction override guard, evidence auditing and regression checks. [Evaluation report](CP-02-VERIFICATION.md) records limitations and development failures. Gemini remains unverified. No private key or client messages were included in the report.
+
+CP-03 used OpenAI Codex for conservative admission rules, the structured advisory prompt, tests, synthetic evaluation labels, live Groq checks, review and documentation. No new packages or external services. The existing Groq adapter sends only eligible inputs to the optional advisory stage. All reported evaluations use synthetic data. The same assistant authored the reserved set, so it is not independent or blinded.

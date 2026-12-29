@@ -1,6 +1,6 @@
 # Fineprint architecture
 
-CP-01 implements the offline domain and contract checks. CP-02 adds POST /analyse alongside GET /health. Live verification is pending. Views and storage remain planned.
+CP-01 implements the offline domain and contract checks. CP-02 adds POST /analyse alongside GET /health. See [live measurements](docs/CP-02-VERIFICATION.md). Views and storage remain planned.
 
 ## Boundaries
 
@@ -61,9 +61,13 @@ On transient failure retry at most once. For timeout, quota, malformed responses
 
 ## CP-02 initial extraction boundary
 
-POST /analyse → bounded UTF-8 JSON → AnalysisInput → Provider.extract → Extraction → deterministic citation resolution → unverified Analysis. No ProjectState input, write access, review approval, tool calling or fallback model. The assistant prompt is [v1](backend/app/analysis_v1.txt). System instructions and JSON-encoded client_text travel separately. Only the client text is sent from the input. Prompt injection and semantic errors remain possible.
+POST /analyse → bounded UTF-8 JSON → AnalysisInput → Provider.extract → Extraction → deterministic citation resolution → unverified Analysis. No ProjectState input, write access, review approval, tool calling or fallback model. The assistant prompt is [v5](backend/app/analysis_v5.txt). System instructions and JSON-encoded client_text travel separately. Only the client text is sent from the input. Prompt injection and semantic errors remain possible.
 
 - The provider protocol accepts instructions, text and a generated schema. Groq uses strict chat completions, Gemini uses generateContent JSON schema. The portable schema inlines references and keeps required keys, types, enums and closed objects. Local Pydantic enforces additional constraints. A malformed candidate or unmatched quote rejects the batch. Empty extraction is valid for irrelevant input.
 - At most 24 findings and three missing decisions. Each claim carries a kind, explicit/implied/speculative/gap basis and one to three exact citations. Gap anchors identify the trigger only. Contradictions need two distinct quotes. Context must be immediately adjacent and exact. Overlapping repeats count. Ambiguous anchors are null, never guessed. CP-01 Evidence verifies resolved code-point offsets. All results require review, including exact matches. This separate contract cannot assign a canonical classification.
 - Up to 24 KiB per request, 4,000 code points of text, ten seconds to upload and ten valid requests per minute per worker. This shared cap is not distributed protection or a token budget. Fixed HTTPS hosts, no redirect following or environment proxies. At most 3,072 generation tokens, 128 KiB provider envelope and 15 seconds per attempt. One retry after 250 ms for timeouts, transport failures, HTTP 408/500/502/503/504 only. No automatic retry on quota, credentials, bad JSON or invalid claims.
 - Errors use 408/413/415/422 for input, 429 for rate or quota, 502 for upstream rejection or unsafe output, 503 for configuration or availability and 504 for provider timeout. Do not log bodies or keys. Responses include model, provider, attempts, elapsed milliseconds including retries and available token counts from the successful attempt only. No usage database. Future deployment needs explicit consent, access controls and redaction of platform logs.
+
+The internal extraction schema includes required candidates, vague_terms and missing_decisions arrays. The endpoint returns a single flat list of unverified findings. Shared caps apply to the combined list. Review all claims against evidence, including redundant labels. No automatic confirmation or approval is possible here.
+
+Before provider access, a narrow English instruction override pattern withholds the suffix beginning at the first match. Partial requests also append [partial v1](backend/app/partial_v1.txt) to v5 and report prompt_version 5-partial-1. The response reports withheld_from as a zero-based code-point offset, null for full processing. Empty prefixes return 422. Verify every quote and context against the visible prefix and resolve against the immutable original. This conservative guard may omit legitimate instructions and miss other injections. Downstream interfaces must surface partial analysis and allow source review.

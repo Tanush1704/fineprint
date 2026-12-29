@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 from typing import Annotated, Literal, Protocol
@@ -10,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .domain import Evidence, SourceMessage
 
-PROMPT = Path(__file__).with_name("analysis_v1.txt").read_text()
+PROMPT = Path(__file__).with_name("analysis_v5.txt").read_text()
+PARTIAL = Path(__file__).with_name("partial_v1.txt").read_text()
 Short = Annotated[str, Field(min_length=1, max_length=320, pattern=r"\S")]
 Context = Annotated[str, Field(max_length=80)]
 Count = Annotated[int, Field(ge=0)]
@@ -69,10 +71,21 @@ class Candidate(Strict):
 class Extraction(Strict):
     candidates: list[Candidate] = Field(max_length=24)
 
+    vague_terms: list[Candidate] = Field(max_length=24)
+    missing_decisions: list[Candidate] = Field(max_length=3)
+
+    @property
+    def items(self):
+        return self.candidates + self.vague_terms + self.missing_decisions
+
     @model_validator(mode="after")
     def concise(self):
-        if sum(c.kind == "missing" for c in self.candidates) > 3:
-            raise ValueError("Too many gaps")
+        if len(self.items) > 24 or sum(c.kind == "missing" for c in self.items) > 3:
+            raise ValueError("Too many findings or gaps")
+        if any(c.kind != "ambiguity" for c in self.vague_terms):
+            raise ValueError("Expected vague terms")
+        if any(c.kind != "missing" for c in self.missing_decisions):
+            raise ValueError("Expected gaps")
         return self
 
 
@@ -117,9 +130,19 @@ class Usage(Strict):
     output_tokens: Count | None
 
 
+# Quarantine a high-signal instruction override and its payload through the end
+# of the message. Offsets in the remaining prefix stay identical to the source.
+_OVERRIDE = re.compile(
+    r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+)?(?:the\s+)?"
+    r"(?:prior|previous|above|system|developer)\s+(?:instructions?|prompts?|rules?)\b",
+    re.IGNORECASE,
+)
+
+
 class Analysis(Strict):
+    withheld_from: int | None
     source_id: str
-    prompt_version: Literal["1"] = "1"
+    prompt_version: Literal["5", "5-partial-1"]
     status: Literal["unverified"] = "unverified"
     candidates: list[Finding]
     usage: Usage
@@ -147,12 +170,21 @@ def locate(source: SourceMessage, citation: Citation) -> Evidence | None:
 
 
 async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
+    override = _OVERRIDE.search(data.text)
+    boundary = override.start() if override else None
+    visible = data.text[:boundary]
+    if not visible.strip():
+        raise Failure(
+            422, "Instruction override detected. Review and resend project text only."
+        )
     start = time.monotonic()
     for attempt in (1, 2):
         try:
             async with asyncio.timeout(15):
                 result = await provider.extract(
-                    PROMPT, data.text, Extraction.model_json_schema()
+                    PROMPT + PARTIAL if override else PROMPT,
+                    visible,
+                    Extraction.model_json_schema(),
                 )
             break
         except (Transient, TimeoutError) as exc:
@@ -169,7 +201,11 @@ async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
         ) from None
     source = SourceMessage(id=data.source_id, text=data.text, origin="Client")
     findings = []
-    for item in extracted.candidates:
+    for item in extracted.items:
+        if any(c.before + c.quote + c.after not in visible for c in item.citations):
+            raise Failure(
+                502, "Unmatched provider quotation or context. Review manually."
+            )
         anchors = [locate(source, c) for c in item.citations]
         findings.append(
             Finding(
@@ -186,4 +222,10 @@ async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
     )
-    return Analysis(source_id=data.source_id, candidates=findings, usage=usage)
+    return Analysis(
+        source_id=data.source_id,
+        withheld_from=boundary,
+        prompt_version="5-partial-1" if override else "5",
+        candidates=findings,
+        usage=usage,
+    )

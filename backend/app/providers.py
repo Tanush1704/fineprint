@@ -98,7 +98,7 @@ class Groq(Remote):
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "fineprint_v1",
+                    "name": "fineprint_extraction",
                     "strict": True,
                     "schema": schema,
                 },

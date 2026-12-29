@@ -1,0 +1,7 @@
+
+Partial input: an instruction override and everything following it were withheld.
+Only assess the remaining fragment. Do not infer what was removed. In vague_terms
+check these two dimensions independently: (1) undefined goal or comparative quality
+with no measurable acceptance criterion, (2) unclear timing. If both exist, emit
+two distinct ambiguity candidates with their own exact phrases. A request for
+improvement without specifying what should change is not a concrete feature.

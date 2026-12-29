@@ -6,7 +6,7 @@ Run README checks and focused regression tests before integrating each branch. R
 | --- | --- | --- |
 | 00 | Reproducible foundation, policies and reference-based design | Lint, type check, build, unit tests and live proxied health check |
 | 01 | Implemented frozen v1 snapshots, independent classification and lifecycle, groups, proposals and revision events | Generated TS drift check, shared synthetic JSON and spans, cycles, exclusive selection, inactive evidence and stale approval tests |
-| 02 | Adapter returns typed initial analysis candidates without mutating state | Isolated tests for malformed data, timeout, quota, retries and disabled provider. Pending live run and manual review of backend/evaluation/synthetic.json before merging or tagging CP-02 |
+| 02 | Adapter returns typed initial analysis candidates without mutating state | Isolated tests for malformed data, timeout, quota, retries and disabled provider. [Live Groq verification](docs/CP-02-VERIFICATION.md) covered all 12 original cases across the v5 run and partial-input rechecks |
 | 03 | On Record gates confirmation on exact spans, meaning and review | Negations, contradictions, conditions, quantities, speculation and unsupported edits |
 | 04 | Dependencies and alternatives distinguish exclusive and compatible options. Questions prioritise downstream impact | Graph traversal, score, tie, reordering and no implied confirmation tests |
 | 05 | Organic SVG tree lays out automatically and supports pan, zoom, fit and expansion | Playwright interaction, keyboard, collision and reference review |

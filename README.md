@@ -2,7 +2,7 @@
 
 Clarity before commitment. TwoBrainCells · HackTheFuture Round 2.
 
-CP-01 adds standalone domain contracts and synthetic tests. CP-02 adds an optional backend analysis endpoint pending live verification. The connectivity page and local tests require no keys or accounts. Tested with Node 26.13.1, npm 11.20.0, Python 3.12.10 and Git 2.54.0 on macOS.
+CP-01 adds standalone domain contracts and synthetic tests. CP-02 adds an optional backend analysis endpoint. The connectivity page and local tests require no keys or accounts. Tested with Node 26.13.1, npm 11.20.0, Python 3.12.10 and Git 2.54.0 on macOS.
 
 ## Install from the repository root
 
@@ -43,14 +43,16 @@ Read [policy](AGENTS.md), [product](PRODUCT.md), [design](DESIGN.md), [architect
 
 After changing the Pydantic contract, regenerate with `backend/.venv/bin/python backend/contracts.py` and review the TypeScript diff. See [synthetic JSON](shared/synthetic-project.json).
 
-## Optional analysis backend (CP-02, pending live verification)
+## Optional analysis backend (CP-02)
 
-Default is disabled. Never send confidential material. The selected external provider receives the entire client text. Use synthetic inputs for evaluation. No frontend change or automatic fallback.
+Default is disabled. Never send confidential material. The selected external provider can receive the entire client text. If withheld_from is non-null, review everything from that Unicode code-point offset before relying on the partial result. Use synthetic inputs for evaluation. No frontend change or automatic fallback.
 
 1. Use a free-only organisation without paid billing at [Groq Console](https://console.groq.com/keys). Choose Create API Key, name it Fineprint and copy it privately. Check [limits](https://console.groq.com/settings/limits) and enable Zero Data Retention in Data Controls where available. The program cannot verify your billing plan.
 2. In the project root run `(umask 077 && cp -n backend/.env.example backend/.env)` once. Open backend/.env locally, set FINEPRINT_PROVIDER=groq and put the key after GROQ_API_KEY=. Use one unquoted KEY=value per line. Leave GEMINI_API_KEY blank. Environment variables override the file. Never use VITE_ variables, paste keys into chat or commit the file.
 3. Alternatively select gemini and set GEMINI_API_KEY from a free-only [Google AI Studio project](https://aistudio.google.com/apikey). Free-tier content may be used for product improvement. Never enable paid billing for this task.
 4. Run the backend as above. Send JSON directly to POST http://127.0.0.1:8000/analyse with body `{"source_id":"s1","text":"Build a modern website quickly."}`. Use /docs for the schema. The development proxy only serves /health. Keep this unauthenticated endpoint local.
-5. Only after verifying free-only access, run `backend/.venv/bin/python backend/evaluate.py --free-only`. It calls the real adapter through the local ASGI endpoint for nine synthetic requests spaced by 61 seconds and tests three invalid inputs. Compare every printed candidate and anchor against [expected outcomes](backend/evaluation/synthetic.json). Record provider, model, omissions, invented scope, qualifiers, timings and failures. HTTP success alone is insufficient. Do not tag before live review succeeds.
+5. Only after verifying free-only access, run `backend/.venv/bin/python backend/evaluate.py --free-only`. It calls the real adapter through the local ASGI endpoint for nine synthetic requests with per-run pacing (at least 21 seconds apart on Groq with a rolling token budget, otherwise 61 seconds) and tests three invalid inputs. Compare every printed candidate and anchor against [expected outcomes](backend/evaluation/synthetic.json). Record provider, model, omissions, invented scope, qualifiers, timings and failures. HTTP success alone is insufficient. Do not tag before live review succeeds.
 
 No API credits from a chat subscription are assumed. To disable analysis remove the key and set FINEPRINT_PROVIDER=disabled. Revoke exposed keys at the provider.
+
+See [CP-02 live verification](docs/CP-02-VERIFICATION.md) for measured results and prompt limitations.

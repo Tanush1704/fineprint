@@ -225,3 +225,20 @@ async def reply(request: Request, response: Response):
         raise HTTPException(exc.status, exc.detail) from None
     except (ValueError, RecursionError):
         raise HTTPException(422, "Check the reply and project revision.") from None
+
+
+@app.post("/scope/open")
+async def open_project(request: Request, response: Response):
+    """Validate local storage and portable files identically. No model or server storage."""
+    from .portable import project_view
+
+    response.headers["Cache-Control"] = "no-store"
+    raw = await read_body(request, 4 * 1024 * 1024)
+    try:
+        decode(raw.decode("utf-8"))
+        return project_view(raw)
+    except (ValueError, RecursionError, KeyError, IndexError, OverflowError):
+        raise HTTPException(
+            422,
+            "Invalid or incompatible Fineprint backup. Check the version and evidence.",
+        ) from None

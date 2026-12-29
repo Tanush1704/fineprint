@@ -1,7 +1,11 @@
+import { Projects } from './Projects'
+import { ExportMenu } from './ExportMenu'
+import { useSave } from './useSave'
+import { pack, load, read, type Session } from './storage'
 import { RedlinePanel, type ReplyAction } from './Redline'
 import { Split, type Action, type Meter } from './Split'
 import { Brief, type Draft } from './BriefEditor'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
@@ -63,38 +67,59 @@ function Wordmark() {
     </span>
   )
 }
-function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => void }) {
-  const [head, setHead] = useState(data)
+function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => void }) {
+  const prefs = data.row?.backup.preferences
+  const [head, setHead] = useState<Result>(data)
   const [archive, setArchive] = useState<Result | null>(null)
   const { workspace: view, state } = archive ?? head
-  const [review, setReview] = useState(false)
-  const [reply, setReply] = useState('')
-  const [questionVersion, setQuestionVersion] = useState(0)
+  const [review, setReview] = useState(prefs?.review ?? false)
+  const [reply, setReply] = useState(prefs?.reply ?? '')
+  const [questionVersion, setQuestionVersion] = useState(prefs?.questionVersion ?? 0)
   const [replyError, setReplyError] = useState('')
   const [usage, setUsage] = useState<Meter>()
   const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
   const changes = state.revisions.at(-1)!.redlines ?? []
   const pending = changes.some((l) => l.outcome === 'Pending')
-  const [full, setFull] = useState(false)
+  const [full, setFull] = useState(prefs?.full ?? false)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)
   const [reveal, setReveal] = useState(0)
   const req = state.revisions.at(-1)!.snapshot.sources[0]?.text
-  const [selected, select] = useState<string | null>(null)
-  const [panel, setPanel] = useState(window.innerWidth > 750)
-  const [width, setWidth] = useState(30)
-  const [evidence, setEvidence] = useState(false)
+  const [selected, select] = useState<string | null>(prefs?.selected ?? null)
+  const [panel, setPanel] = useState(prefs?.panel ?? window.innerWidth > 750)
+  const [width, setWidth] = useState(prefs?.width ?? 30)
+  const [evidence, setEvidence] = useState(prefs?.evidence ?? false)
   const [ripple, setRipple] = useState<Ripple | null>(null)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [splitError, setSplitError] = useState('')
   const [meters, setMeters] = useState<Record<string, Meter>>({})
-  const [alternatives, setAlternatives] = useState(false)
-  const [branches, setBranches] = useState(new Set<string>())
+  const [alternatives, setAlternatives] = useState(prefs?.alternatives ?? false)
+  const [branches, setBranches] = useState(new Set<string>(prefs?.branches))
   const [unfold, setUnfold] = useState<string | null>(null)
+  const [manualFold, setFold] = useState<Set<string> | null>(
+    prefs?.fold ? new Set(prefs.fold) : null,
+  )
+  const livePrefs = useRef(prefs)
+  if (!archive)
+    livePrefs.current = {
+      width,
+      panel,
+      full,
+      evidence,
+      review,
+      alternatives,
+      branches: [...branches],
+      fold: manualFold ? [...manualFold] : null,
+      selected,
+      reply,
+      questionVersion,
+    }
+  const backup = pack(head.state, demo, livePrefs.current!)
+  const local = useSave(backup, head.workspace.open_decisions, data.row)
   const index = indexTree(view)
   const current = selected ? index.get(selected) : null
   const owner = current?.option ? index.get(current.parent_id!) : current
@@ -351,6 +376,18 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
     >
       <header>
         <Wordmark />
+        <button
+          disabled={saving || busy}
+          onClick={async () => {
+            if (
+              (await local.flush()) ||
+              confirm('Latest changes are unsaved. Leave without saving?')
+            )
+              back()
+          }}
+        >
+          Projects
+        </button>
         <span className="slash">/</span>
         <strong className="project">{view.project.title}</strong>
         {archive && (
@@ -366,11 +403,20 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
         {demo && <span className="demo">Synthetic demo</span>}
-        <button disabled={saving || busy} onClick={back} className="new">
-          <Icon name="back" />
-          Request
-        </button>
+        {local.status === 'Saved locally' || local.status === 'Saving…' ? (
+          <small className="savestate">{local.status}</small>
+        ) : (
+          <button className="saveerror" onClick={local.retry} title={local.status}>
+            Unsaved · Retry
+          </button>
+        )}
+        <ExportMenu view={view} state={state} backup={backup} />
       </header>
+      {local.status !== 'Saved locally' && local.status !== 'Saving…' && (
+        <div className="savewarning" role="alert">
+          {local.status}
+        </div>
+      )}
       <div className={full ? 'left reading' : 'left'}>
         {full && (
           <div className="toolbar">
@@ -395,6 +441,8 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         ) : (
           <>
             <Tree
+              manualFold={manualFold}
+              setFold={setFold}
               branches={branches}
               alternatives={alternatives}
               setAlternatives={(v) => {
@@ -726,10 +774,41 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
 function App() {
   const [project, setProject] = useState('')
   const [text, setText] = useState('')
-  const [result, setResult] = useState<Result | null>(null)
+  const [result, setResult] = useState<Session | null>(null)
+  const [recovering, setRecovering] = useState(location.hash.startsWith('#project/'))
+  const [library, setLibrary] = useState(location.hash === '#projects')
+  function enter(session: Session) {
+    history.replaceState(null, '', '#project/' + encodeURIComponent(session.state.project.id))
+    setDemo(session.row?.backup.demo ?? false)
+    setResult(session)
+  }
+  function home(projects: boolean) {
+    history.replaceState(null, '', projects ? '#projects' : location.pathname)
+    setResult(null)
+    setLibrary(projects)
+    setText('')
+    setProject('')
+    setErr('')
+  }
   const [loading, setLoading] = useState(false)
   const [demo, setDemo] = useState(false)
   const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!location.hash.startsWith('#project/')) return
+    setLoading(true)
+    void (async () => {
+      try {
+        const row = await read(decodeURIComponent(location.hash.slice(9)))
+        if (!row) throw Error('This project is no longer saved locally.')
+        enter(await load(row))
+      } catch (e) {
+        setErr(message(e))
+      } finally {
+        setLoading(false)
+        setRecovering(false)
+      }
+    })()
+  }, [])
   async function run(sample?: string) {
     if (loading) return
     setLoading(true)
@@ -773,75 +852,128 @@ function App() {
         )
       )
         throw Error('Invalid workspace or source evidence.')
-      setResult(data)
+      let session: Session = { state: data.state, workspace: view }
+      const duplicateDemo = sample && (await read(data.state.project.id).catch(() => undefined))
+      if (duplicateDemo || (!sample && !project.trim())) {
+        const label =
+          view.deliverables[0]?.claim ??
+          view.nodes.find((n) => n.requirement?.classification === 'Confirmed')?.label ??
+          'Untitled project'
+        const title = sample
+          ? data.state.project.title
+          : Array.from((label.charAt(0).toUpperCase() + label.slice(1)).trim())
+              .slice(0, 80)
+              .join('')
+        const meta = {
+          id: sample ? 'project:' + crypto.randomUUID() : data.state.project.id,
+          title,
+        }
+        const root = view.root_id
+        session = {
+          state: { ...data.state, project: meta },
+          workspace: {
+            ...view,
+            root_id: meta.id,
+            project: meta,
+            nodes: view.nodes.map((n) =>
+              n.id === root
+                ? { ...n, id: meta.id, label: title }
+                : n.parent_id === root
+                  ? { ...n, parent_id: meta.id }
+                  : n,
+            ),
+          },
+        }
+      }
+      enter(session)
+      setDemo(!!sample)
     } catch (e) {
       setErr(message(e))
     } finally {
       setLoading(false)
     }
   }
-  if (result) return <Desk data={result} demo={demo} back={() => setResult(null)} />
+  if (recovering)
+    return (
+      <main className="library">
+        <p role="status">Reopening local project…</p>
+      </main>
+    )
+  if (result) return <Desk data={result} demo={demo} back={() => home(true)} />
   return (
     <div className="start">
       <header>
         <Wordmark />
+        {!library && (
+          <button disabled={loading} onClick={() => home(true)}>
+            Projects
+          </button>
+        )}
         <span className="motto">Clarity before commitment.</span>
       </header>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (text.trim()) void run()
-        }}
-      >
-        <h1>What did your client ask for?</h1>
-        <p>Turn their message into a scope tree and see what needs clarifying.</p>
-        <label>
-          Project name <small>Optional</small>
-          <input
-            disabled={loading}
-            value={project}
-            onChange={(e) => setProject(e.target.value)}
-            maxLength={80}
-            placeholder="e.g. Willow Bakery"
-          />
-        </label>
-        <label>
-          Client request
-          <textarea
-            disabled={loading}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Paste the original message here…"
-            maxLength={4000}
-            rows={6}
-          />
-        </label>
-        <div className="submit">
-          <small>
-            Sent to the configured AI provider.
-            <br />
-            Remove sensitive details first.
-          </small>
-          <button className="primary" disabled={!text.trim() || loading}>
-            {loading && !demo ? 'Analysing…' : 'Build scope tree'}
-            <Icon name="arrow" />
-          </button>
-        </div>
-        {loading && (
-          <p role="status">
-            {demo ? 'Loading synthetic demo…' : 'Checking the request and its evidence…'}
-          </p>
-        )}
-        {err && <p role="alert">{err}</p>}
-        <div className="samples">
-          <span>Synthetic demos</span>
-          {sampleNames.map((s, i) => (
-            <button key={s} type="button" disabled={loading} onClick={() => run(s)}>
-              {i ? 'Crowded tree' : 'Willow Bakery'}
+      {library ? (
+        <Projects start={() => home(false)} enter={enter} />
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim()) void run()
+          }}
+        >
+          <h1>What did your client ask for?</h1>
+          <p>Turn their message into a scope tree and see what needs clarifying.</p>
+          <label>
+            Project name <small>Optional</small>
+            <input
+              disabled={loading}
+              value={project}
+              onChange={(e) => setProject(e.target.value)}
+              maxLength={80}
+              placeholder="e.g. Willow Bakery"
+            />
+          </label>
+          <label>
+            Client request
+            <textarea
+              disabled={loading}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Paste the original message here…"
+              maxLength={4000}
+              rows={6}
+            />
+          </label>
+          <div className="submit">
+            <small>
+              Sent to the configured AI provider.
+              <br />
+              Remove sensitive details first.
+            </small>
+            <button className="primary" disabled={!text.trim() || loading}>
+              {loading && !demo ? 'Analysing…' : 'Build scope tree'}
+              <Icon name="arrow" />
             </button>
-          ))}
-        </div>
-      </form>
+          </div>
+          {loading && (
+            <p role="status">
+              {demo ? 'Loading synthetic demo…' : 'Checking the request and its evidence…'}
+            </p>
+          )}
+          {err && <p role="alert">{err}</p>}
+          <p className="privacy">
+            Saved in this browser without encryption. Clearing browser data may remove projects.
+            Download a JSON backup for recovery.
+          </p>
+          <div className="samples">
+            <span>Synthetic demos</span>
+            {sampleNames.map((s, i) => (
+              <button key={s} type="button" disabled={loading} onClick={() => run(s)}>
+                {i ? 'Crowded tree' : 'Willow Bakery'}
+              </button>
+            ))}
+          </div>
+        </form>
+      )}
     </div>
   )
 }

@@ -56,4 +56,10 @@ A freelancer can compare interpretations where the scope is unclear or missing, 
 
 Paste a client reply into the existing project. For numbered replies, identify the version of the questions that the client answered. An ambiguous mapping needs clarification. Ordinary replies can address just part of the scope. Silence leaves existing commitments intact.
 
-Redline preserves the original message and shows only changes with their evidence and ripple. Review proposed changes individually or approve eligible changes together. Held statements need clearer client wording. Rejecting a change preserves current scope. A confirmed choice can reveal downstream questions without deciding them. Review historical evidence and restore earlier work through a new revision. History lives in the open project until the session ends.
+Redline preserves the original message and shows only changes with their evidence and ripple. Review proposed changes individually or approve eligible changes together. Held statements need clearer client wording. Rejecting a change preserves current scope. A confirmed choice can reveal downstream questions without deciding them. Review historical evidence and restore earlier work through a new revision. History is saved locally with the project.
+
+## CP-09 · Local projects
+
+Start from the message or reopen a named project. Keep projects independent, including duplicates and imported copies. Save the canonical revision immediately and the current reply draft after a short pause. Preserve the last committed state if writing fails. Display conflicts and offer a portable backup. Deleting a project or clearing all projects requires confirmation.
+
+The client-facing brief reflects the selected revision and keeps proposals pending. Quotations are optional. The private recovery file includes the entire current project. Storage is browser-local, unencrypted and subject to clearing. AI processing remains external. There is no account, sync or automatic sharing.

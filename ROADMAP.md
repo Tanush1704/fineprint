@@ -46,4 +46,8 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 
 ## CP-08 verification
 
-[Redline and living revisions](docs/CP-08-VERIFICATION.md) covers bounded reply analysis, review, historical inspection and restoration. Await approval before CP-09. Cross-session storage and additional export formats remain pending.
+[Redline and living revisions](docs/CP-08-VERIFICATION.md) covers bounded reply analysis, review, historical inspection and restoration. CP-08 approved.
+
+## CP-09 verification
+
+[Local projects, recovery and export](docs/CP-09-VERIFICATION.md) covers IndexedDB transactions, import validation, browser restarts and printable briefs. Await review before CP-10. Broader responsive and independent accuracy evaluation remain scheduled separately.

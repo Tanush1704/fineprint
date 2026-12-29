@@ -38,3 +38,7 @@ Codex assisted with the interpretation contract, prompt and validation, canonica
 ## CP-08 · 29 December 2026
 
 Codex assisted with the reply protocol, model instructions, evidence checks, revision and restore logic, workspace controls, tests, captures and documentation. Live Groq openai/gpt-oss-120b processed a synthetic florist request, alternatives and subsequent messages. The first attempted AI selection failed validation. The corrected exact-label path is deterministic. Previously captured live results were reused for quota-limited browser checks. A separate Willow Bakery demo demonstrates recorded dependencies. No external project code, new package or paid integration was added. See [the report](CP-08-VERIFICATION.md).
+
+## CP-09 · 29 December 2026
+
+Codex assisted with IndexedDB transactions, project management, local validation, copy and print formatting, regression tests, screenshots and documentation. Native browser APIs and the existing toolchain were used. No dependency or paid integration was added. Groq openai/gpt-oss-120b supplied a fresh synthetic analysis. The new expansion failed the payment guard. Recovery testing separately used a manual proposal and verified CP-08 Groq alternatives. [Measured results and limits](CP-09-VERIFICATION.md).

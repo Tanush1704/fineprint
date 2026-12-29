@@ -32,3 +32,7 @@ Grow outlined proposal leaves under the selected decision. A star and text ident
 ## CP-08 Redline
 
 The reply field uses the existing strip below the tree. A version selector appears for numbered answers. The inspector adds Redline alongside Brief and Evidence. It shows the original message, previous wording, proposed passage, review status and a disclosure for direct and potential consequences. Keep the decision label on the parent and the approved choice on its leaf. Use the existing green selection and grey inactive styles with short colour transitions only when motion is allowed. A historical version has a return control, read-only views and explicit restoration as a new revision.
+
+## CP-09 · Project navigation and print
+
+Keep the original paste form as the entry point. Projects opens an editorial list with search, recent timestamps, open counts and compact management actions. The workspace header carries the breadcrumb, transaction status and export disclosure. Failure feedback stays visible while the working copy is available. Use the existing tree geometry and panel proportions. Print uses a dedicated A4 article with a revision heading, serif section headings, source references and no application controls.

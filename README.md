@@ -78,7 +78,7 @@ updated = change_branch(state, view.version, option_id, "select")
 preview = workspace(updated)
 ```
 
-Options support select, deactivate and reconsider. Requirements support deactivate and activate. Pass the latest state and the revision on which the action was based. Use workspace(state, order=(question_id,)) for a manual priority override. No HTTP mutation endpoint or persistence has been added. Run `(cd backend && .venv/bin/python -m pytest tests/test_scope.py -q)` for the deterministic scenarios. No keys needed.
+Options support select, deactivate and reconsider. Requirements support deactivate and activate. Pass the latest state and the revision on which the action was based. Use workspace(state, order=(question_id,)) for a manual priority override. Run `(cd backend && .venv/bin/python -m pytest tests/test_scope.py -q)` for the deterministic scenarios. No keys needed.
 
 ## CP-05 living tree
 
@@ -100,7 +100,7 @@ Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers up f
 
 ## CP-07 Split View
 
-Select an open decision and choose **Explore interpretations** in Evidence. This sends the decision, its wording and selected confirmed context to the configured backend provider. **Other interpretation** works without AI. Prefer, set aside or reconsider an option in the inspector. The brief includes current preferences under pending work. Reloading loses in-memory work.
+Select an open decision and choose **Explore interpretations** in Evidence. This sends the decision, its wording and selected confirmed context to the configured backend provider. **Other interpretation** works without AI. Prefer, set aside or reconsider an option in the inspector. The brief includes current preferences under pending work.
 
 With both servers running, use `npm --prefix frontend run e2e -- --grep-invert live` for local checks. With free quota available, `SPLIT_CASE=Florist npm --prefix frontend run e2e -- --grep "live split Florist"` exercises analysis and generation. Substitute School in both positions for certificates. Each live check consumes quota and checks for multiple options in these specific examples. Fresh captures go to frontend/test-results. See [results and checkpoint screenshots](docs/CP-07-VERIFICATION.md).
 
@@ -108,6 +108,18 @@ With both servers running, use `npm --prefix frontend run e2e -- --grep-invert l
 
 Paste a reply beneath the tree and select **Review reply**. Redact confidential material before submitting. Analysis can send the reply and relevant scope to your configured provider. For numbered answers, use one answer per line and select the version shown with the original clarification questions. If you do not know which list was used, ask for a self-contained answer.
 
-Open **Redline** in the inspector to review material changes, inspect Scope Ripple or choose an earlier revision. Held changes need clarification. **Restore** creates a new version. Reloading or leaving the project loses in-memory work.
+Open **Redline** in the inspector to review material changes, inspect Scope Ripple or choose an earlier revision. Held changes need clarification. **Restore** creates a new version.
 
 For a local check, open Willow Bakery and enter “We choose WhatsApp ordering.” Review the downstream impact and approve or reject. This explicit selection works without a model. Run `npm --prefix frontend run e2e -- --grep-invert live` for offline Chrome regressions. Only with free quota available, `LIVE_REDLINE=1 npm --prefix frontend run e2e -- --grep "live synthetic Redline"` exercises the synthetic florist conversation. Outputs can vary. [Verification and screenshots](docs/CP-08-VERIFICATION.md).
+
+## CP-09 · Projects and recovery
+
+Open [Projects](http://127.0.0.1:5173/#projects) in the same browser profile and origin each time. Start with **New project**, paste the request and optionally name it. A blank title uses confirmed scope where available. Synthetic demos are labelled. Search, rename, duplicate and delete from the list, ordered by recent updates. Deletion and clearing all projects require confirmation.
+
+Wait for **Saved locally** before closing. A storage failure leaves the current tab usable. Retry or download a JSON backup before leaving. On a cross-tab conflict, keep a backup of the unsaved work and reopen the latest version. There is no automatic merge. Both development servers are required to reconstruct saved projects. Reopening, importing and exporting require no AI calls.
+
+**Export** offers four clipboard actions, Markdown and browser print. Choose Save as PDF in the print dialog. The brief follows the selected revision and omits evidence quotations by default. Scope wording itself can still contain client language. Review before sharing. The JSON backup always contains the full current history, original conversations, preferences and reply draft. Use **Projects → Import backup** for version 1 files up to 4 MiB. A duplicate ID requires confirmation to import a separate copy.
+
+IndexedDB is local to this origin and profile. Fineprint does not encrypt it. Clearing browser data, eviction or closing a private session can remove projects. Store backups securely. Local deletion leaves downloaded files untouched. AI actions send relevant text to the configured external provider. Redact secrets first.
+
+Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers running. The synthetic browser suite includes an isolated Chrome restart. [Verification and screenshots](docs/CP-09-VERIFICATION.md).

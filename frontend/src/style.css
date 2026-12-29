@@ -946,3 +946,191 @@ button[hidden] {
       stroke 0.24s;
   }
 }
+
+.library {
+  max-width: 860px;
+  margin: 8vh auto;
+  padding: 0 24px;
+}
+.libtop,
+.projectrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.libtop {
+  margin-bottom: 26px;
+}
+.libtop input[type='search'] {
+  background: var(--light);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 12px 16px;
+  flex: 1;
+}
+.import {
+  color: var(--green);
+  position: relative;
+  cursor: pointer;
+  border-bottom: 1px solid;
+}
+.import input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.import:focus-within {
+  outline: 2px solid var(--amber);
+}
+.projectrow {
+  border-top: 1px solid var(--rule);
+  padding: 14px 0;
+}
+.library > small {
+  display: block;
+  margin: 16px 0;
+}
+.openproject {
+  display: grid;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.openproject strong {
+  font: 24px Georgia;
+}
+.privacy {
+  margin: 22px 0;
+  font-size: 13px;
+}
+.savestate,
+.saveerror {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.saveerror,
+.savewarning {
+  color: var(--red);
+}
+.savewarning {
+  position: fixed;
+  top: 64px;
+  left: 12px;
+  z-index: 5;
+  background: var(--light);
+  padding: 10px;
+  max-width: 90vw;
+  box-shadow: 0 3px 13px #1e271619;
+}
+.exportmenu {
+  position: relative;
+  z-index: 12;
+}
+.exportmenu summary {
+  color: var(--green);
+  padding: 8px;
+  white-space: nowrap;
+}
+.exportmenu > nav {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(310px, 90vw);
+  max-height: 75vh;
+  overflow: auto;
+  background: var(--light);
+  border: 1px solid var(--rule);
+  box-shadow: 0 10px 30px #1c331622;
+  border-radius: 8px;
+  padding: 19px;
+}
+.exportmenu label {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.exportmenu button {
+  width: 100%;
+  padding: 10px 4px;
+}
+.exportmenu hr {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.printbrief {
+  display: none;
+}
+@media (max-width: 750px) {
+  .desk header {
+    gap: 0 8px;
+    font-size: 12px;
+  }
+  .desk header .wordmark,
+  .desk header .demo {
+    display: none;
+  }
+  .desk header .project {
+    max-width: 32vw;
+  }
+  .desk header .count {
+    flex-basis: auto;
+  }
+  .exportmenu {
+    position: static;
+  }
+  .exportmenu > nav {
+    top: 66px;
+    right: 10px;
+  }
+}
+@page {
+  size: A4;
+  margin: 19mm;
+}
+@media print {
+  :root,
+  body {
+    background: white;
+    color: #202821;
+  }
+  #root {
+    display: none !important;
+  }
+  .printbrief {
+    display: block;
+    overflow-wrap: anywhere;
+    font:
+      11pt/1.5 Georgia,
+      serif;
+  }
+  .printbrief h1 {
+    font-size: 28pt;
+    margin: 9pt 0;
+  }
+  .printbrief h2 {
+    font-size: 16pt;
+    letter-spacing: 0;
+    break-after: avoid;
+  }
+  .printbrief section {
+    padding: 12pt 0 0;
+    margin-top: 12pt;
+  }
+  .printbrief ul {
+    padding-left: 16pt;
+    margin: 6pt 0;
+  }
+  .printbrief li {
+    break-inside: avoid;
+    margin: 4pt 0;
+  }
+  .printbrief small {
+    display: block;
+    font:
+      8pt/1.4 Arial,
+      sans-serif;
+  }
+}

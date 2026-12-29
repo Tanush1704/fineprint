@@ -67,6 +67,8 @@ const ctx = document.createElement('canvas').getContext('2d')!
 ctx.font = '400 14px Arial'
 const measure = (s: string) => ctx.measureText(s).width
 type Props = {
+  manualFold: Set<string> | null
+  setFold: React.Dispatch<React.SetStateAction<Set<string> | null>>
   branches: ReadonlySet<string>
   alternatives: boolean
   setAlternatives: (v: boolean) => void
@@ -81,6 +83,8 @@ type Props = {
   togglePanel: () => void
 }
 export function Tree({
+  manualFold,
+  setFold,
   branches,
   alternatives,
   setAlternatives,
@@ -97,7 +101,6 @@ export function Tree({
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 900, h: 550 })
 
-  const [manualFold, setFold] = useState<Set<string> | null>(null)
   const [camera, setCamera] = useState<Camera | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const drag = useRef<{ x: number; y: number; start: Camera } | null>(null)

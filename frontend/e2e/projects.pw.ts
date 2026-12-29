@@ -356,6 +356,7 @@ test('imported markup remains text in the workspace and Markdown', async ({ page
   await start(p)
   await menu(p)
   const file = await backup(p)
+  file.state.project.id = "synthetic-markup"
   file.state.project.title = '<img src=x onerror="document.title=123">'
   await projects(p)
   await upload(p, JSON.stringify(file))

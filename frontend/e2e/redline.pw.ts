@@ -90,6 +90,8 @@ test('live synthetic Redline conversation', async ({ page: p }) => {
   const download = p.waitForEvent('download')
   await button(p, 'Download Markdown').click()
   expect(await readFile(await (await download).path(), 'utf8')).toContain('five\\-page website')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.exportmenu nav')).toBeHidden()
   await p.getByRole('button', { name: /Redline · v/ }).click()
   await p.getByLabel('Revision history').selectOption(String(previous))
   await expect(p.locator('.historic')).toBeVisible()

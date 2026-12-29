@@ -36,3 +36,9 @@ The reply field uses the existing strip below the tree. A version selector appea
 ## CP-09 · Project navigation and print
 
 Keep the original paste form as the entry point. Projects opens an editorial list with search, recent timestamps, open counts and compact management actions. The workspace header carries the breadcrumb, transaction status and export disclosure. Failure feedback stays visible while the working copy is available. Use the existing tree geometry and panel proportions. Print uses a dedicated A4 article with a revision heading, serif section headings, source references and no application controls.
+
+## CP-10 workspace
+
+Keep the desktop tree and brief near 70/30. Give the crown room above the root, soften branch tips and fit using measured text. Pair leaf colour with status symbols, dashed inactive paths and a selection ring. Preserve long wording in accessible names and evidence. Arrow keys move between visible nodes and Home fits the tree. Allow dragging from a leaf without accidentally selecting it.
+
+At 900 CSS pixels and below, switch between Tree and Document and open detail in a dismissible sheet. Keep exact evidence above interpretation controls. Keep questions and reply together, with ranking context on demand. Use a checklist, explicit edit controls and compact print spacing with evidence references.

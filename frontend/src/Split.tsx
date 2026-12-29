@@ -37,7 +37,11 @@ export function Split({ view, parent, busy, error, meter, run, reveal }: Props) 
       <h3>Split View</h3>
       {choices.length > 0 && (
         <>
-          <p>Proposals only · Client confirmation pending</p>
+          <p>
+            {choices.some((n) => n.option?.lifecycle === 'Active')
+              ? 'Client choice recorded · Other options remain unconfirmed'
+              : 'Proposals only · Client confirmation pending'}
+          </p>
           <button className="jump" onClick={reveal}>
             Reveal branches
           </button>
@@ -54,7 +58,12 @@ export function Split({ view, parent, busy, error, meter, run, reveal }: Props) 
         </button>
       )}
       {busy && <p role="status">Updating interpretations…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <>
+          <p role="alert">{error}</p>
+          <p>Scope is unchanged. Add your own proposal below or try Explore again when ready.</p>
+        </>
+      )}
       {choices.map((n) => {
         const o = n.option!
         const d = o.details
@@ -128,7 +137,7 @@ export function Split({ view, parent, busy, error, meter, run, reveal }: Props) 
         )
       })}
       {eligible && (
-        <details className="other">
+        <details className="other" open={!!error || undefined}>
           <summary>Other interpretation</summary>
           <input
             aria-label="Other interpretation"

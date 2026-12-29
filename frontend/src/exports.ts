@@ -112,7 +112,7 @@ export function exportBrief(
     message: view.questions.length
       ? [
           'Could you clarify the following?',
-          ...view.questions.slice(0, 3).map((q, i) => i + 1 + '. ' + question(q)),
+          ...view.questions.map((q, i) => i + 1 + '. ' + question(q)),
         ].join('\n')
       : '',
   }

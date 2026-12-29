@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 test('workspace', async ({ page }) => {
-  await expect(page.getByText('Build scope tree')).toBeDisabled()
+  await expect(page.getByText('Analyse request')).toBeDisabled()
   await shot(page, '01-input')
   await page.getByText('Willow Bakery', { exact: true }).click()
   await page.getByText('Show alternatives').click()
@@ -94,7 +94,7 @@ test('live Groq', async ({ page }) => {
   await page.getByLabel('Client request').fill('Build a modern website quickly.')
   const response = page.waitForResponse('**/analyse/verified', { timeout: 56000 })
   const start = Date.now()
-  await page.getByText('Build scope tree').click()
+  await page.getByText('Analyse request').click()
   const r = await response
   expect(r.status()).toBe(200)
   const data = await r.json()
@@ -132,7 +132,7 @@ for (const scenario of ['offline', 'quota', 'partial', 'empty', 'invalid']) {
       return route.fulfill({ json: fixture })
     })
     await page.getByLabel('Client request').fill('Synthetic test')
-    await page.getByText('Build scope tree').click()
+    await page.getByText('Analyse request').click()
     if (scenario === 'partial')
       await expect(page.getByRole('alert')).toContainText('Partial analysis')
     else if (scenario === 'empty') await expect(page.locator('.empty')).toBeVisible()
@@ -157,7 +157,7 @@ test('client decisions exclude separate human reviews', async ({ page }) => {
   view.open_decisions = view.decisions.length
   await page.route('**/analyse/verified', (route) => route.fulfill({ json: fixture }))
   await page.getByLabel('Client request').fill('Synthetic review grouping')
-  await page.getByText('Build scope tree').click()
+  await page.getByText('Analyse request').click()
   await expect(page.locator('.count')).toHaveText('3 decisions open')
   await expect(page.locator('.decisions .line')).toHaveCount(3)
   await expect(page.getByText('Needs review').locator('..').locator('.line')).toHaveCount(2)

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { brief } from './brief'
 import type { Workspace, TreeNode } from './domain.generated'
 
@@ -40,7 +40,7 @@ type Props = {
   full: boolean
 }
 export function Brief({ view, selected, show, draft, change, save, saving, notice, full }: Props) {
-  const output = brief(view)
+  const output = useMemo(() => brief(view), [view])
   const [check, setCheck] = useState(false)
   const active = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -170,6 +170,11 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
                     {node.requirement?.origin === 'Freelancer' && (
                       <small>Proposed {node.requirement.category} · </small>
                     )}
+                    {s.pending &&
+                      node.requirement?.origin !== 'Freelancer' &&
+                      s.heading === 'Open decisions' && (
+                        <small>{node.requirement?.classification} · </small>
+                      )}
                     {text}
                   </span>
                 </button>
@@ -203,12 +208,21 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
           <small>Question list v{view.version} · use this version for numbered replies</small>
           <ol>
             {view.questions.map((q) => (
-              <li key={q.id}>{q.text}</li>
+              <li key={q.id}>
+                {q.text}
+                <details className="whylist">
+                  <summary>Why ask?</summary>
+                  {q.reason}
+                </details>
+              </li>
             ))}
           </ol>
           <div className="actions">
             <Clipboard label="Copy questions" text={output.questions} />
-            <Clipboard label="Copy client message" text={output.message} />
+            <Clipboard
+              label="Copy client message"
+              text={'Could you clarify the following?\n' + output.questions}
+            />
           </div>
         </section>
       )}

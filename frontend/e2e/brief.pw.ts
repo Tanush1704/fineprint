@@ -96,7 +96,7 @@ test('live analysis to edit to copy', async ({ page: p }) => {
       "We need a modern portal for our studio where clients can view projects and download files. We'll provide the project photos.",
     )
   const response = p.waitForResponse('**/analyse/verified', { timeout: 55000 })
-  await button(p, 'Build scope tree').click()
+  await button(p, 'Analyse request').click()
   const r = await response
   const data = await r.json()
   console.log(

@@ -40,7 +40,7 @@ One project root connects the requirements, decisions and known alternatives. A 
 
 Scope Ripple explains affected work by relationship, separates direct and indirect effects, and identifies unaffected work and questions that could disappear. Show affected confirmations for reconsideration without silently changing them. Distinguish unopened alternatives from explored ones.
 
-Present the highest-impact eligible question, an ordered list and a copyable message containing up to three questions. Allow reordering. Keep dependent details out until their prerequisites are resolved. Use existing decisions and evidence, preserve conflicting statements and avoid reopening exclusions. Never require the client to complete a sequential form.
+Present the highest-impact eligible question, an ordered list and a copyable message containing all eligible questions in priority order. Allow reordering. Keep dependent details out until their prerequisites are resolved. Use existing decisions and evidence, preserve conflicting statements and avoid reopening exclusions. Never require the client to complete a sequential form.
 
 ## CP-06 living brief
 

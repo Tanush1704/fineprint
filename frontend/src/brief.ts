@@ -109,11 +109,19 @@ export function brief(view: Workspace) {
     .join(' · ')
   const focus = confirmed
     .filter((n) => ['deliverable', 'feature'].includes(n.requirement!.category))
-    .map((n) => line(n.requirement!.claim))
+    .slice(0, 3)
+    .map((n) => {
+      const choice = n.child_ids
+        .map((id) => index.get(id)!)
+        .filter((x) => x.option?.lifecycle === 'Active')
+      return choice.length
+        ? choice.map((x) => line(x.label)).join(' and ')
+        : line(n.requirement!.claim)
+            .replace(/^(we choose |we select |please )/i, '')
+            .replace(/\.$/, '')
+    })
   const description = focus.length
-    ? 'Confirmed scope includes ' +
-      new Intl.ListFormat('en').format(focus.slice(0, 3)).replace(/\.$/, '') +
-      '.'
+    ? focus.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' · ')
     : ''
   const overview = [
     line(view.project.title),

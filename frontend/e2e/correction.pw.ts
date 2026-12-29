@@ -51,7 +51,7 @@ for (const [name, request, ...labels] of cases) {
     await page.getByLabel('Client request').fill(request)
     const pending = page.waitForResponse('**/analyse/verified', { timeout: 56000 })
     const start = Date.now()
-    await page.getByText('Build scope tree').click()
+    await page.getByText('Analyse request').click()
     const response = await pending
     const data = await response.json()
     console.log(

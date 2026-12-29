@@ -46,7 +46,7 @@ for (const [name, text, topic] of [
     await p.getByLabel('Project name').fill(name)
     await p.getByLabel('Client request').fill(text)
     const a = p.waitForResponse('**/analyse/verified', { timeout: 55000 })
-    await btn(p, 'Build scope tree').click()
+    await btn(p, 'Analyse request').click()
     const analysis = await (await a).json()
     console.log(
       name,

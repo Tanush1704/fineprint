@@ -51,3 +51,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-09 verification
 
 [Local projects, recovery and export](docs/CP-09-VERIFICATION.md) covers IndexedDB transactions, import validation, browser restarts and printable briefs. Await review before CP-10. Broader responsive and independent accuracy evaluation remain scheduled separately.
+
+## CP-10
+
+[Workspace refinement and verification](docs/CP-10-VERIFICATION.md) completed. Await approval for CP-11. Investigate CP-09’s unsupported payment processing alternative and retain the rejection guard. Plan remaining work before the [31 December 2026 10:00 IST cutoff](https://wecodecoders.in/events/hackthefuture).

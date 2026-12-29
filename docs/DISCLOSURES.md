@@ -42,3 +42,7 @@ Codex assisted with the reply protocol, model instructions, evidence checks, rev
 ## CP-09 · 29 December 2026
 
 Codex assisted with IndexedDB transactions, project management, local validation, copy and print formatting, regression tests, screenshots and documentation. Native browser APIs and the existing toolchain were used. No dependency or paid integration was added. Groq openai/gpt-oss-120b supplied a fresh synthetic analysis. The new expansion failed the payment guard. Recovery testing separately used a manual proposal and verified CP-08 Groq alternatives. [Measured results and limits](CP-09-VERIFICATION.md).
+
+## CP-10
+
+Codex assisted with browser auditing, comparison to the supplied Willow reference, frontend implementation, regression tests, screenshots and documentation. No new dependencies or copied reference assets. One live Groq reply used a previously verified synthetic project. Loading, quota and rejected alternative states were exercised with controlled browser responses. [Verification details](CP-10-VERIFICATION.md).

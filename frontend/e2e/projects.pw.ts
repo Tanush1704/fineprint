@@ -102,7 +102,7 @@ test('live synthetic CP09 recovery and portability', async ({ page: p }) => {
       .fill(
         "We need a modern website for our shop where customers can browse flowers and view prices. We're not sure about ordering methods yet.",
       )
-    await submit('Build scope tree', 'analyse/verified')
+    await submit('Analyse request', 'analyse/verified')
     await p
       .getByLabel(/Ordering.*Unclear/i)
       .first()
@@ -301,7 +301,7 @@ test('synthetic creation generates a title and recovers folds, evidence and all 
   })
   await p.goto('/')
   await p.getByLabel('Client request').fill(sample.state.revisions[0].snapshot.sources[0].text)
-  await b(p, 'Build scope tree').click()
+  await b(p, 'Analyse request').click()
   await saved(p)
   await expect(p.locator('header .project')).toHaveText('Catalogue')
   await p.getByLabel('Collapse Online ordering').click()

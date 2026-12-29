@@ -123,3 +123,11 @@ Wait for **Saved locally** before closing. A storage failure leaves the current 
 IndexedDB is local to this origin and profile. Fineprint does not encrypt it. Clearing browser data, eviction or closing a private session can remove projects. Store backups securely. Local deletion leaves downloaded files untouched. AI actions send relevant text to the configured external provider. Redact secrets first.
 
 Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers running. The synthetic browser suite includes an isolated Chrome restart. [Verification and screenshots](docs/CP-09-VERIFICATION.md).
+
+## CP-10 workspace review
+
+The [official Round 2 schedule](https://wecodecoders.in/events/hackthefuture) runs from 28 December 2026 at 10:00 IST to **31 December 2026 at 10:00 IST**. Finish before that cutoff.
+
+Paste a request and choose **Analyse request**, or open a labelled synthetic demo. Select a leaf to inspect evidence. Use **Why?** for context, copy one or all eligible questions, then paste a reply and review material changes. Switch to Document for the full brief and use Export for a file or print. On a narrow screen, Escape closes the inspector.
+
+See [CP-10 verification and screenshots](docs/CP-10-VERIFICATION.md). With both servers running, use `cd frontend && npm run e2e -- --grep-invert live` for the offline Chrome suite.

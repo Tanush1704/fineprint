@@ -51,11 +51,15 @@ export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
   return (
     <g className={'leaf ' + st + (node.option?.preferred && !node.outdated ? ' preferred' : '')}>
       <path
-        transform={'scale(' + side + ' 1)'}
-        d="M-10 9 C-9 4 -13 -5 -2 -8 C3 -9 7 -9 11 -12 C10 -7 12 3 4 7 C-1 10 -5 7 -10 9 Z"
+        transform={'scale(' + side + ' 1) rotate(' + (node.option ? 14 : -6) + ')'}
+        d="M-10 9 C-10 3 -11 -5 -3 -8 C1 -10 7 -8 10 -12 C11 -4 12 3 5 7 C0 10 -5 8 -10 9 Z"
       />
       <text y="3.4" textAnchor="middle">
-        {node.option?.preferred && !node.outdated ? '★' : symbols[st]}
+        {node.option?.preferred && !node.outdated
+          ? '★'
+          : node.requirement?.origin === 'Freelancer' && node.requirement.lifecycle === 'Proposed'
+            ? '+'
+            : symbols[st]}
       </text>
     </g>
   )
@@ -65,7 +69,18 @@ type Camera = { x: number; y: number; k: number }
 const limit = (k: number) => Math.max(0.35, Math.min(2.6, k))
 const ctx = document.createElement('canvas').getContext('2d')!
 ctx.font = '400 14px Arial'
-const measure = (s: string) => ctx.measureText(s).width
+// Limit text metrics to the current project, including during resize.
+function metrics() {
+  const cache = new Map<string, number>()
+  return (s: string) => {
+    const found = cache.get(s)
+    if (found !== undefined) return found
+    const width = ctx.measureText(s).width
+    if (cache.size >= 2048) cache.clear()
+    cache.set(s, width)
+    return width
+  }
+}
 type Props = {
   manualFold: Set<string> | null
   setFold: React.Dispatch<React.SetStateAction<Set<string> | null>>
@@ -98,18 +113,23 @@ export function Tree({
   panel,
   togglePanel,
 }: Props) {
+  const measure = useMemo(metrics, [view.project.id])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 900, h: 550 })
 
   const [camera, setCamera] = useState<Camera | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  const dragged = useRef(false)
   const drag = useRef<{ x: number; y: number; start: Camera } | null>(null)
   const index = useMemo(() => indexTree(view), [view])
   useLayoutEffect(() => {
     const el = box.current!
     const resize = () => {
       setCamera(null)
-      setSize({ w: Math.max(260, el.clientWidth), h: Math.max(200, el.clientHeight - 52) })
+      setSize({
+        w: Math.max(260, el.clientWidth),
+        h: Math.max(100, el.clientHeight - (el.clientWidth < 600 ? 48 : 22)),
+      })
     }
     resize()
     const observer = new ResizeObserver(resize)
@@ -136,7 +156,7 @@ export function Tree({
     y: size.h - 39 * k - 5,
     k,
   })
-  const cam = camera ?? home(Math.max(0.77, fit))
+  const cam = camera ?? home(fit)
   const revealed = useRef(-1)
   useLayoutEffect(() => {
     if (!selected || !reveal || revealed.current === reveal) return
@@ -170,6 +190,7 @@ export function Tree({
   useEffect(() => {
     const el = box.current!
     const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
       const rect = el.getBoundingClientRect()
       zoom(
@@ -236,7 +257,7 @@ export function Tree({
         <svg
           className="map"
           tabIndex={0}
-          aria-label="Scope tree. Arrow keys pan, plus and minus zoom, Home fits the tree."
+          aria-label="Scope tree. Tab to a leaf, use arrows to move between leaves and Enter to inspect. On the canvas, arrows pan, plus and minus zoom, Home fits the tree."
           role="group"
           onKeyDown={(e) => {
             const moves: Record<string, [number, number]> = {
@@ -245,7 +266,30 @@ export function Tree({
               ArrowUp: [0, 50],
               ArrowDown: [0, -50],
             }
-            if (moves[e.key]) pan(...moves[e.key])
+            const target = e.target as SVGElement
+            if (moves[e.key] && target !== e.currentTarget) {
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll<SVGGElement>('.sprig > [aria-pressed]'),
+              )
+              const node = target.closest('.sprig')?.querySelector<SVGGElement>('[aria-pressed]')
+              if (!node) return
+              const at = buttons.indexOf(node)
+              const source = scene.nodes[at]
+              const [mx, my] = moves[e.key]
+              let nearest = Infinity
+              let next = at
+              scene.nodes.forEach((p, i) => {
+                const dx = p.x - source.x,
+                  dy = p.y - source.y
+                if (mx * dx + my * dy >= 0) return
+                const score = Math.hypot(dx, dy) + Math.abs(mx ? dy : dx) * 1.5
+                if (score < nearest) {
+                  nearest = score
+                  next = i
+                }
+              })
+              buttons[next]?.focus()
+            } else if (moves[e.key]) pan(...moves[e.key])
             else if (['+', '='].includes(e.key)) zoom(1.2)
             else if (e.key === '-') zoom(1 / 1.2)
             else if (e.key === 'Home') setCamera(home(fit))
@@ -253,20 +297,31 @@ export function Tree({
             e.preventDefault()
           }}
           onPointerDown={(e) => {
-            if (e.button !== 0 || (e.target as Element).closest('[role=button]')) return
-            e.currentTarget.setPointerCapture(e.pointerId)
+            if (e.button !== 0 || !e.isPrimary) return
+            dragged.current = false
+            if (!(e.target as Element).closest('[role=button]'))
+              e.currentTarget.setPointerCapture(e.pointerId)
             drag.current = { x: e.clientX, y: e.clientY, start: cam }
           }}
           onPointerMove={(e) => {
             const d = drag.current
-            if (d)
-              setCamera({
-                ...d.start,
-                x: d.start.x + e.clientX - d.x,
-                y: d.start.y + e.clientY - d.y,
-              })
+            if (!d || !e.isPrimary || !(e.buttons & 1)) return
+            if (!dragged.current && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return
+            dragged.current = true
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setCamera({
+              ...d.start,
+              x: d.start.x + e.clientX - d.x,
+              y: d.start.y + e.clientY - d.y,
+            })
           }}
-          onLostPointerCapture={() => (drag.current = null)}
+          onClickCapture={(e) => {
+            if (dragged.current && e.detail) e.stopPropagation()
+          }}
+          onPointerCancel={() => (drag.current = null)}
+          onLostPointerCapture={(e) => {
+            if (e.target === e.currentTarget) drag.current = null
+          }}
           onPointerUp={() => (drag.current = null)}
         >
           <g transform={'translate(' + cam.x + ' ' + cam.y + ') scale(' + cam.k + ')'}>
@@ -280,7 +335,7 @@ export function Tree({
                   (highlight(p.node.id) ? 'hot' : active.size ? 'quiet' : '') +
                   (status(p.node) === 'Inactive' ? ' inactive' : '')
                 }
-                strokeWidth={p.depth === 1 ? 2.1 : p.depth === 2 ? 1.55 : 1.2}
+                strokeWidth={p.depth === 1 ? 2.15 : p.depth === 2 ? 1.6 : 1.25}
               />
             ))}
             {scene.nodes.map((p) => {
@@ -294,7 +349,7 @@ export function Tree({
                   fn()
                 }
               }
-              const offset = p.side * (p.textWidth + 30)
+              const offset = p.side * (p.textWidth + 31)
               return (
                 <g
                   key={id}
@@ -317,6 +372,17 @@ export function Tree({
                       (n.requirement?.lifecycle === 'Proposed' ? ', proposed' : '') +
                       (n.option?.preferred && !n.outdated ? ', preferred' : '') +
                       (n.outdated ? ', potentially outdated' : '')
+                    }
+                    aria-description={
+                      n.option
+                        ? n.option.origin + ' interpretation. ' + n.option.lifecycle
+                        : n.requirement
+                          ? n.requirement.origin +
+                            ' · ' +
+                            n.requirement.category +
+                            ' · ' +
+                            n.requirement.review
+                          : 'Project area'
                     }
                     aria-pressed={selected === id}
                     onFocus={() => {
@@ -368,8 +434,8 @@ export function Tree({
                       onClick={() => toggle(id)}
                       onKeyDown={(e) => action(e, () => toggle(id))}
                     >
-                      <circle r="13" fill="transparent" />
-                      <circle className="bud" r="8" />
+                      <circle r="15" fill="transparent" />
+                      <circle className="bud" r="9" />
                       <text textAnchor="middle" y="4" className="budtext">
                         {expand ? '+' : '−'}
                       </text>

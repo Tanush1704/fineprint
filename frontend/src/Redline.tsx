@@ -65,8 +65,10 @@ export function RedlinePanel({
         {error && <p role="alert">{error}</p>}
         {source && (
           <>
-            <h3>Client reply</h3>
-            <blockquote>{source.text}</blockquote>
+            <details open={!lines.length || historical}>
+              <summary>Original client reply</summary>
+              <blockquote>{source.text}</blockquote>
+            </details>
           </>
         )}
         {!lines.length && <p>{head.event.reason}</p>}
@@ -108,14 +110,16 @@ export function RedlinePanel({
             </h3>
             {old && (
               <p>
-                Before · {old.claim} ({old.classification})
+                <strong>Before</strong> · {old.claim} ({old.classification})
               </p>
             )}
             <p>
               {l.kind === 'Removal' ? 'Set aside' : l.category} · {l.verification}
             </p>
-            <blockquote>{l.evidence.quote}</blockquote>
-            {l.outcome === 'Accepted' && (
+            <blockquote>
+              <strong>{pending ? 'Proposed' : 'Client wording'}</strong> · {l.evidence.quote}
+            </blockquote>
+            {l.outcome === 'Accepted' && label(l.target) !== l.evidence.quote && (
               <p>
                 After · {label(l.target)} (
                 {head.snapshot.requirements.find((r) => r.id === l.target)?.lifecycle})

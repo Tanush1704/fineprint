@@ -4,8 +4,8 @@ import { useSave } from './useSave'
 import { pack, load, read, type Session } from './storage'
 import { RedlinePanel, type ReplyAction } from './Redline'
 import { Split, type Action, type Meter } from './Split'
-import { Brief, type Draft } from './BriefEditor'
-import { useState, useRef, useEffect } from 'react'
+import { Brief, Clipboard, type Draft } from './BriefEditor'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
@@ -45,6 +45,7 @@ function Copy({ text }: { text: string }) {
   const [notice, setNotice] = useState('Copy question')
   return (
     <button
+      aria-live="polite"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
@@ -88,9 +89,70 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [reveal, setReveal] = useState(0)
   const req = state.revisions.at(-1)!.snapshot.sources[0]?.text
   const [selected, select] = useState<string | null>(prefs?.selected ?? null)
-  const [panel, setPanel] = useState(prefs?.panel ?? window.innerWidth > 750)
+  const [panel, setPanel] = useState(window.innerWidth > 900 && (prefs?.panel ?? true))
+  const [compact, setCompact] = useState(window.innerWidth <= 900)
+  const inspector = useRef<HTMLElement>(null)
+  const [why, setWhy] = useState(false)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 900px)')
+    const adjust = () => {
+      setCompact(media.matches)
+      setPanel(!media.matches && !full)
+    }
+    media.addEventListener('change', adjust)
+    return () => media.removeEventListener('change', adjust)
+  }, [full])
+  useEffect(() => {
+    if (!panel || !compact) return
+    const prior = document.activeElement
+    const box = inspector.current!
+    box.querySelector('button')?.focus()
+    const close = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !box.querySelector('.editor')) setPanel(false)
+      if (e.key === 'Tab') {
+        const stops = Array.from(
+          box.querySelectorAll<HTMLElement>(
+            'button:enabled,input:enabled,summary,select:enabled,textarea:enabled',
+          ),
+        ).filter((el) => el.getClientRects().length)
+        const first = stops[0],
+          last = stops.at(-1)
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last?.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first?.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('keydown', close)
+      if (
+        prior !== document.body &&
+        prior?.isConnected &&
+        (prior instanceof HTMLElement || prior instanceof SVGElement)
+      )
+        prior.focus({ preventScroll: true })
+      else
+        (
+          document.querySelector<HTMLElement | SVGGElement>(
+            '.line[aria-current=true],.map [aria-pressed=true]',
+          ) ?? document.querySelector<HTMLElement>('button[aria-label="Open inspector"]')
+        )?.focus({ preventScroll: true })
+    }
+  }, [panel, compact])
   const [width, setWidth] = useState(prefs?.width ?? 30)
   const [evidence, setEvidence] = useState(prefs?.evidence ?? false)
+  const rippleRequest = useRef(0)
+  useEffect(() => {
+    setLoading(false)
+    setErr('')
+    return () => {
+      rippleRequest.current++
+    }
+  }, [state, selected])
   const [ripple, setRipple] = useState<Ripple | null>(null)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
@@ -120,8 +182,14 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     }
   const backup = pack(head.state, demo, livePrefs.current!)
   const local = useSave(backup, head.workspace.open_decisions, data.row)
-  const index = indexTree(view)
+  const index = useMemo(() => indexTree(view), [view])
   const current = selected ? index.get(selected) : null
+  useEffect(() => {
+    if (selected && !current) {
+      select(null)
+      setEvidence(false)
+    }
+  }, [selected, current])
   const owner = current?.option ? index.get(current.parent_id!) : current
   const expose = (id: string) => {
     setBranches((old) => new Set(old).add(id))
@@ -287,7 +355,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     if (lock.current) return
     setReview(false)
     setFull(doc)
-    setPanel(!doc && window.innerWidth > 750)
+    setPanel(!doc && window.innerWidth > 900)
     setEvidence(false)
     setReveal((n) => n + 1)
   }
@@ -358,14 +426,19 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       </button>
     </div>
   )
-  const earlier = state.revisions
-    .slice(0, -1)
-    .reverse()
-    .find((v) =>
-      v.snapshot.requirements.some(
-        (r) => r.id === selected && r.claim !== current?.requirement?.claim && r.evidence.length,
-      ),
-    )
+  const earlier = useMemo(
+    () =>
+      state.revisions
+        .slice(0, -1)
+        .reverse()
+        .find((v) =>
+          v.snapshot.requirements.some(
+            (r) =>
+              r.id === selected && r.claim !== current?.requirement?.claim && r.evidence.length,
+          ),
+        ),
+    [state, selected, current],
+  )
   const previous = earlier?.snapshot.requirements.find((r) => r.id === selected)
   const nodes = (ids: string[]) => ids.map((i) => index.get(i)!)
   const resize = (v: number) => setWidth(Math.max(23, Math.min(49, v)))
@@ -374,7 +447,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       className="desk"
       style={{ '--inspector': panel ? width + '%' : '0px' } as React.CSSProperties}
     >
-      <header>
+      <header inert={panel && compact}>
         <Wordmark />
         <button
           disabled={saving || busy}
@@ -399,7 +472,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
             History v{state.version} · Return to current
           </button>
         )}
-        <span className="count">
+        <span className="count" aria-live="polite" aria-atomic="true">
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
         {demo && <span className="demo">Synthetic demo</span>}
@@ -417,7 +490,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           {local.status}
         </div>
       )}
-      <div className={full ? 'left reading' : 'left'}>
+      <div inert={panel && compact} className={full ? 'left reading' : 'left'}>
         {full && (
           <div className="toolbar">
             {tabs}
@@ -475,13 +548,37 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     ? 'Review the original request first.'
                     : 'No client questions are ready.')}
               </span>
-              {question && <Copy text={question.text} />}
+              {question && (
+                <>
+                  <button className="why" aria-expanded={why} onClick={() => setWhy(!why)}>
+                    Why?
+                  </button>
+                  <Copy text={question.text} />
+                  <Clipboard
+                    label="Copy all"
+                    text={
+                      'Could you clarify the following?\n' +
+                      view.questions.map((q, i) => i + 1 + '. ' + q.text).join('\n')
+                    }
+                  />
+                </>
+              )}
             </div>
+            {why && question && (
+              <p className="rationale">
+                {question.reason} Question list v{view.version}
+              </p>
+            )}
+
             <div className="reply">
               {archive ? (
-                <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
-                  Restore v{state.version} as new
-                </button>
+                panel && review ? (
+                  <small>Viewing revision {state.version} · Read only</small>
+                ) : (
+                  <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
+                    Restore v{state.version} as new
+                  </button>
+                )
               ) : (
                 <>
                   <div className="replyfield">
@@ -527,7 +624,12 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
         )}
       </div>
       {panel && (
-        <aside aria-label="Project inspector">
+        <aside
+          ref={inspector}
+          role={compact ? 'dialog' : undefined}
+          aria-modal={compact || undefined}
+          aria-label="Project inspector"
+        >
           <div
             role="separator"
             aria-label="Inspector width"
@@ -549,7 +651,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
             }}
           />
           <div className="inspector-head">
-            <h2>{full ? 'Evidence' : 'Project brief'}</h2>
+            <h2>{review ? 'Redline' : full || evidence ? 'Evidence' : 'Project brief'}</h2>
             <button aria-label="Close inspector" onClick={() => setPanel(false)}>
               <Icon name="panel" />
             </button>
@@ -615,8 +717,14 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                       {current.requirement.reconsider && (
                         <strong>Reconsider after upstream change · </strong>
                       )}
-                      {current.requirement.category} · {current.requirement.classification} ·{' '}
-                      {current.requirement.origin} · {current.requirement.review}
+                      {current.requirement.origin === 'Freelancer'
+                        ? 'Freelancer proposal'
+                        : current.requirement.origin === 'AI'
+                          ? 'AI suggestion'
+                          : current.requirement.classification === 'Confirmed'
+                            ? 'Confirmed by client'
+                            : 'Client wording'}{' '}
+                      · {current.requirement.category}
                     </p>
                   )}
                   {current.requirement && current.available && (
@@ -642,18 +750,6 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     </button>
                   )}
                 </section>
-                {current.requirement && (
-                  <Split
-                    key={current.id + ':' + view.version}
-                    parent={current}
-                    view={view}
-                    busy={busy || saving || !!archive || pending}
-                    run={interpret}
-                    error={splitError}
-                    meter={meters[current.id]}
-                    reveal={() => expose(current.id)}
-                  />
-                )}
                 <section>
                   <h3>
                     {current.option
@@ -667,8 +763,13 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                       <div key={i}>
                         <blockquote>{ref.quote}</blockquote>
                         <small>
-                          {ref.source_id} · Revision {view.version} · Characters {ref.start}–
-                          {ref.end} (end excluded)
+                          Client message · Revision{' '}
+                          {
+                            state.revisions.find((r) =>
+                              r.snapshot.sources.some((s) => s.id === ref.source_id),
+                            )?.version
+                          }{' '}
+                          · Characters {ref.start}–{ref.end}
                         </small>
                       </div>
                     ))
@@ -676,6 +777,18 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     <p>No supporting quotation recorded.</p>
                   )}
                 </section>
+                {current.requirement && (
+                  <Split
+                    key={current.id + ':' + view.version}
+                    parent={current}
+                    view={view}
+                    busy={busy || saving || !!archive || pending}
+                    run={interpret}
+                    error={splitError}
+                    meter={meters[current.id]}
+                    reveal={() => expose(current.id)}
+                  />
+                )}
                 <section>
                   {previous && (
                     <details className="history">
@@ -727,16 +840,20 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                           setRipple(null)
                           return
                         }
+                        const request = ++rippleRequest.current
                         setLoading(true)
                         setErr('')
                         try {
-                          setRipple(
-                            await get<Ripple>('/scope/ripple', { state, changed_id: selected }),
-                          )
+                          const next = await get<Ripple>('/scope/ripple', {
+                            state,
+                            changed_id: selected,
+                          })
+                          if (request === rippleRequest.current && next.changed_id === selected)
+                            setRipple(next)
                         } catch (e) {
-                          setErr(message(e))
+                          if (request === rippleRequest.current) setErr(message(e))
                         } finally {
-                          setLoading(false)
+                          if (request === rippleRequest.current) setLoading(false)
                         }
                       }}
                     >
@@ -915,23 +1032,14 @@ function App() {
         <Projects start={() => home(false)} enter={enter} />
       ) : (
         <form
+          aria-busy={loading}
           onSubmit={(e) => {
             e.preventDefault()
             if (text.trim()) void run()
           }}
         >
           <h1>What did your client ask for?</h1>
-          <p>Turn their message into a scope tree and see what needs clarifying.</p>
-          <label>
-            Project name <small>Optional</small>
-            <input
-              disabled={loading}
-              value={project}
-              onChange={(e) => setProject(e.target.value)}
-              maxLength={80}
-              placeholder="e.g. Willow Bakery"
-            />
-          </label>
+          <p>Paste a message to see confirmed work, open decisions and questions to send back.</p>
           <label>
             Client request
             <textarea
@@ -943,6 +1051,16 @@ function App() {
               rows={6}
             />
           </label>
+          <label>
+            Project name <small>Optional</small>
+            <input
+              disabled={loading}
+              value={project}
+              onChange={(e) => setProject(e.target.value)}
+              maxLength={80}
+              placeholder="Leave blank to name it from the request"
+            />
+          </label>
           <div className="submit">
             <small>
               Sent to the configured AI provider.
@@ -950,7 +1068,7 @@ function App() {
               Remove sensitive details first.
             </small>
             <button className="primary" disabled={!text.trim() || loading}>
-              {loading && !demo ? 'Analysing…' : 'Build scope tree'}
+              {loading && !demo ? 'Analysing…' : 'Analyse request'}
               <Icon name="arrow" />
             </button>
           </div>
@@ -961,8 +1079,7 @@ function App() {
           )}
           {err && <p role="alert">{err}</p>}
           <p className="privacy">
-            Saved in this browser without encryption. Clearing browser data may remove projects.
-            Download a JSON backup for recovery.
+            Saved locally without encryption. Back up projects before clearing browser data.
           </p>
           <div className="samples">
             <span>Synthetic demos</span>

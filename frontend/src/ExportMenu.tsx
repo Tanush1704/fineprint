@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Workspace, ProjectState } from './domain.generated'
 import type { Backup } from './storage'
@@ -35,10 +35,25 @@ export function ExportMenu({
     }
   }, [])
   const historical = state.version !== backup.state.version
-  const doc = exportBrief(view, state, historical, quotes)
+  const doc = useMemo(
+    () => exportBrief(view, state, historical, quotes),
+    [view, state, historical, quotes],
+  )
   return (
     <>
-      <details className="exportmenu">
+      <details
+        className="exportmenu"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.currentTarget.open = false
+            e.currentTarget.querySelector('summary')?.focus()
+          }
+        }}
+        onBlur={(e) => {
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+            e.currentTarget.open = false
+        }}
+      >
         <summary>Export ▾</summary>
         <nav>
           <h3>Brief · {doc.intro[0]}</h3>

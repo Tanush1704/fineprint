@@ -40,7 +40,7 @@ test('live synthetic Redline conversation', async ({ page: p }) => {
     .fill(
       "We need a modern website for our shop where customers can browse flowers and view prices. We're not sure about ordering methods yet.",
     )
-  const initial = await send('analyse/verified', 'Build scope tree')
+  const initial = await send('analyse/verified', 'Analyse request')
   await p
     .getByLabel(/Ordering.*Unclear/i)
     .first()
@@ -73,7 +73,7 @@ test('live synthetic Redline conversation', async ({ page: p }) => {
   await send('scope/reply', 'Review reply')
   await expect(p.locator('.redline')).toContainText('Amendment · Pending')
   await shot(p, 'review')
-  await p.locator('.redline summary').first().click()
+  await p.locator('.redline summary', { hasText: 'Scope Ripple' }).first().click()
   await shot(p, 'ripple')
   await accept()
   await button(p, 'Brief').click()
@@ -125,7 +125,7 @@ test('synthetic inactive ordering route and known Ripple without a provider', as
   await button(p, 'Review reply').click()
   await expect(p.locator('.redline')).toContainText('Direct · Cart & checkout')
   await expect(p.locator('.redline')).toContainText('Potential · Payment method')
-  await p.locator('.redline summary').scrollIntoViewIfNeeded()
+  await p.locator('.redline summary', { hasText: 'Scope Ripple' }).scrollIntoViewIfNeeded()
   await shot(p, 'known-impact')
   await p.route(
     '**/scope/reply',

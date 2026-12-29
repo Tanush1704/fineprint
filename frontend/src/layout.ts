@@ -153,13 +153,13 @@ export function layout(
     weights[side] += p.units
   }
   const nodes: Placed[] = []
-  const base = Math.min(112, Math.max(62, height * 0.19))
-  const crown = Math.max(height * 0.64, Math.max(...weights) * 40)
+  const base = Math.min(132, Math.max(60, height * 0.2))
+  const crown = Math.max(height * (narrow ? 0.7 : 0.765), Math.max(...weights) * 44)
   const bounds = [width * 0.3, width * 0.3]
   let top = -base
   const maxReach = Math.max(0, ...main.map((m) => m.reach))
   const space = Math.max(narrow ? 22 : 52, width / 2 - maxReach - 30)
-  const startX = Math.min(width * 0.215, Math.max(width * 0.17, space))
+  const startX = Math.min(width * 0.225, Math.max(width * 0.15, space))
   const stem = Math.min(14, width * 0.018)
   const trunk = `M-2.8 0 C-2 ${-base * 0.45} ${-stem * 0.25 - 1.2} ${-base * 0.75} -1 ${-base} Q0 ${-base - 1.4} 1 ${-base} C${1.2 - stem * 0.25} ${-base * 0.75} 2 ${-base * 0.45} 2.8 0 Q0 1.6 -2.8 0Z`
   function place(
@@ -171,7 +171,7 @@ export function layout(
     parent: Point,
     depth: number,
   ) {
-    const y = y0 + band * (p.children.length ? 0.69 : 0.44)
+    const y = y0 + band * (p.children.length ? 0.68 : 0.42)
     const end = side * x
     const dx = end - parent.x,
       dy = y - parent.y
@@ -181,13 +181,13 @@ export function layout(
       ' ' +
       parent.y +
       ' C' +
-      (parent.x + dx * (depth === 1 ? 0.035 : 0.44)) +
+      (parent.x + dx * (depth === 1 ? 0.015 : 0.54)) +
       ' ' +
-      (parent.y + dy * 0.79) +
+      (parent.y + dy * (depth === 1 ? 0.7 : 0.04)) +
       ' ' +
-      (end - dx * 0.47) +
+      (end - dx * (depth === 1 ? 0.52 : 0.39)) +
       ' ' +
-      (y - dy * 0.17) +
+      (y - dy * (depth === 1 ? 0.09 : 0.04)) +
       ' ' +
       end +
       ' ' +
@@ -211,7 +211,7 @@ export function layout(
     let cursor = y0
     const row = band / p.units
     p.children.forEach((c, i) => {
-      const distance = 34 + Math.min(22, space * 0.12) + (i % 2) * 6
+      const distance = 27 + Math.min(18, space * 0.1) + (i % 2) * 9
       place(
         c,
         side,
@@ -227,13 +227,14 @@ export function layout(
   wings.forEach((items, i) => {
     if (!items.length) return
     const side = i === 0 ? -1 : 1
-    const row = crown / Math.max(1.6, weights[i])
+    const row = crown / Math.max(1.45, weights[i])
     let cursor = -base - crown + (i === 0 ? 18 : 0)
     items.forEach((p, j) => {
       const band = row * p.units
-      const spread = items.length === 1 ? 0.76 : 0.6 + (0.4 * j) / (items.length - 1)
+      const spread =
+        items.length === 1 ? 0.76 : 0.57 + 0.43 * Math.sin((j / (items.length - 1)) * 1.9)
       const x = Math.min(startX * spread, Math.max(narrow ? 28 : 96, width / 2 - p.reach - 24))
-      place(p, side, x, cursor, band, { x: 0, y: -base + 1 + (j * base * 0.45) / items.length }, 1)
+      place(p, side, x, cursor, band, { x: 0, y: -base + 1 + (j * base * 0.33) / items.length }, 1)
       cursor += band
     })
   })

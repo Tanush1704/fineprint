@@ -55,3 +55,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-10
 
 [Workspace refinement and verification](docs/CP-10-VERIFICATION.md) completed. Await approval for CP-11. Investigate CP-09’s unsupported payment processing alternative and retain the rejection guard. Plan remaining work before the [31 December 2026 10:00 IST cutoff](https://wecodecoders.in/events/hackthefuture).
+
+## CP-11
+
+[Local reliability, security and evaluation](docs/CP-11-VERIFICATION.md) recorded. Recall and independent human evaluation targets remain open. Public deployment requires the gateway and quota controls in the security checklist. Await approval before CP-12.

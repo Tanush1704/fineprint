@@ -46,3 +46,7 @@ Codex assisted with IndexedDB transactions, project management, local validation
 ## CP-10
 
 Codex assisted with browser auditing, comparison to the supplied Willow reference, frontend implementation, regression tests, screenshots and documentation. No new dependencies or copied reference assets. One live Groq reply used a previously verified synthetic project. Loading, quota and rejected alternative states were exercised with controlled browser responses. [Verification details](CP-10-VERIFICATION.md).
+
+## CP-11
+
+Codex assisted with code review, server guards, AI instructions, regression tests, synthetic examples, manual scoring, browser verification and documentation. Groq hosted openai/gpt-oss-120b for bounded evaluation. React, Vite, TypeScript, FastAPI, Pydantic, httpx, Uvicorn, Playwright, Vitest and pytest remain in use. npm audit and a temporary pip-audit installation checked dependencies. No new runtime package. No human research or individual contribution claims. [Results and limitations](CP-11-VERIFICATION.md).

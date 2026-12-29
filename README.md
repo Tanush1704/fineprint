@@ -131,3 +131,7 @@ The [official Round 2 schedule](https://wecodecoders.in/events/hackthefuture) ru
 Paste a request and choose **Analyse request**, or open a labelled synthetic demo. Select a leaf to inspect evidence. Use **Why?** for context, copy one or all eligible questions, then paste a reply and review material changes. Switch to Document for the full brief and use Export for a file or print. On a narrow screen, Escape closes the inspector.
 
 See [CP-10 verification and screenshots](docs/CP-10-VERIFICATION.md). With both servers running, use `cd frontend && npm run e2e -- --grep-invert live` for the offline Chrome suite.
+
+## CP-11 local verification
+
+Review the [results](docs/CP-11-VERIFICATION.md), [requirements matrix](docs/CP-11-TRACEABILITY.md) and [five-minute test](docs/CP-11-USER-TEST.md). Keep the development stack private. Follow the [gateway and privacy checklist](docs/CP-11-SECURITY.md) before enabling inference for reviewers. Public hosting is pending.

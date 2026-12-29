@@ -6,8 +6,10 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .analysis import Analysis, AnalysisInput, Failure, analyse, decode
+from .domain import ProjectState, Text
 from .on_record import Verified, verify
 from .providers import configured
+from .scope import Ripple, ripple
 
 app = FastAPI(title="Fineprint")
 MAX_BODY = 24576
@@ -24,6 +26,10 @@ def health() -> Health:
     return Health(status="ok")
 
 
+class ProjectInput(AnalysisInput):
+    title: Text = "Untitled project"
+
+
 INPUT = {
     "requestBody": {
         "required": True,
@@ -32,7 +38,7 @@ INPUT = {
 }
 
 
-async def initial(request: Request, response: Response):
+async def read_body(request: Request, limit: int):
     if (
         request.headers.get("content-type", "").split(";")[0].strip().lower()
         != "application/json"
@@ -42,14 +48,20 @@ async def initial(request: Request, response: Response):
     try:
         async with asyncio.timeout(10):
             async for chunk in request.stream():
-                if len(body) + len(chunk) > MAX_BODY:
-                    raise HTTPException(
-                        413, "Request exceeds 24 KiB. Shorten the request."
-                    )
+                if len(body) + len(chunk) > limit:
+                    raise HTTPException(413, "Request too large. Shorten the request.")
                 body.extend(chunk)
-        data = AnalysisInput.model_validate(decode(body.decode("utf-8")))
+        return body
     except TimeoutError:
         raise HTTPException(408, "Request upload timed out.") from None
+
+
+async def initial(request: Request, response: Response, model=AnalysisInput):
+    body = await read_body(request, MAX_BODY)
+    try:
+        data = model.model_validate(decode(body.decode("utf-8")))
+        if isinstance(data, ProjectInput) and len(data.title) > 80:
+            raise HTTPException(422, "Keep the project title under 81 characters.")
     except (ValueError, RecursionError):
         raise HTTPException(
             422, "Provide a valid source_id and 1–4000 nonblank text characters."
@@ -74,10 +86,39 @@ async def analyse_request(request: Request, response: Response) -> Analysis:
     return extraction
 
 
-@app.post("/analyse/verified", openapi_extra=INPUT)
+@app.post(
+    "/analyse/verified",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": ProjectInput.model_json_schema()}
+            },
+        }
+    },
+)
 async def verified_request(request: Request, response: Response) -> Verified:
-    data, extraction, provider = await initial(request, response)
+    data, extraction, provider = await initial(request, response, ProjectInput)
     try:
-        return await verify(data, extraction, provider)
+        return await verify(data, extraction, provider, title=data.title)
     except Failure as exc:
         raise HTTPException(exc.status, exc.detail) from None
+
+
+class RippleInput(BaseModel, extra="forbid"):
+    state: ProjectState
+    changed_id: Text
+
+
+@app.post("/scope/ripple")
+async def scope_ripple(request: Request, response: Response) -> Ripple:
+    """Read-only projection. Never persist or promote user-submitted claims."""
+    body = await read_body(request, 1024 * 1024)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        payload = RippleInput.model_validate_json(body)
+        return ripple(payload.state, payload.changed_id)
+    except (ValueError, RecursionError):
+        raise HTTPException(
+            422, "Check the project revision and requirement."
+        ) from None

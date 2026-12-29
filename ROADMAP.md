@@ -27,3 +27,7 @@ Before submission, agree with the team which three substantial improvements rema
 ## Usability issue carried forward from CP-03
 
 The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 supported examples automatically and held four for review (66.7% automatic admission). Measure unnecessary reviews, clarification rounds and completion time with independent examples and target users in CP-11. Keep unresolved reviews distinct from genuinely unanswered client questions. Do not loosen evidence rules to improve the rate.
+
+## CP-05 verification
+
+[Living tree and browser checks](docs/CP-05-VERIFICATION.md) completed with read-only evidence and Scope Ripple. CP-06 remains pending approval. Carry device coverage, screen-reader review and touch target refinements into CP-10.

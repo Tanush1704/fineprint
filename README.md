@@ -2,7 +2,7 @@
 
 Clarity before commitment. TwoBrainCells · HackTheFuture Round 2.
 
-CP-01 adds standalone domain contracts and synthetic tests. CP-02 adds an optional backend analysis endpoint. The connectivity page and local tests require no keys or accounts. Tested with Node 26.13.1, npm 11.20.0, Python 3.12.10 and Git 2.54.0 on macOS.
+CP-01 adds standalone domain contracts and synthetic tests. CP-02 adds an optional backend analysis endpoint. The synthetic tree demos and local tests require no keys or accounts. Tested with Node 26.13.1, npm 11.20.0, Python 3.12.10 and Git 2.54.0 on macOS.
 
 ## Install from the repository root
 
@@ -22,7 +22,7 @@ cd backend && .venv/bin/uvicorn app.main:app --reload
 npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
-Open http://127.0.0.1:5173 and expect “Fineprint API connected”. Vite forwards /health to http://127.0.0.1:8000/health during development. Static deployment routing is deferred.
+Open http://127.0.0.1:5173 and paste a request or select a labelled synthetic demo. Vite forwards health, analysis and impact requests to http://127.0.0.1:8000 during development. Static deployment routing is deferred.
 
 ## Verify
 
@@ -45,7 +45,7 @@ After changing the Pydantic contract, regenerate with `backend/.venv/bin/python 
 
 ## Optional analysis backend (CP-02)
 
-Default is disabled. Never send confidential material. The selected external provider can receive the entire client text. If withheld_from is non-null, review everything from that Unicode code-point offset before relying on the partial result. Use synthetic inputs for evaluation. No frontend change or automatic fallback.
+Default is disabled. Never send confidential material. The selected external provider can receive the entire client text. If withheld_from is non-null, review everything from that Unicode code-point offset before relying on the partial result. Use synthetic inputs for evaluation. Analysis has no automatic demo fallback.
 
 1. Use a free-only organisation without paid billing at [Groq Console](https://console.groq.com/keys). Choose Create API Key, name it Fineprint and copy it privately. Check [limits](https://console.groq.com/settings/limits) and enable Zero Data Retention in Data Controls where available. The program cannot verify your billing plan.
 2. In the project root run `(umask 077 && cp -n backend/.env.example backend/.env)` once. Open backend/.env locally, set FINEPRINT_PROVIDER=groq and put the key after GROQ_API_KEY=. Use one unquoted KEY=value per line. Leave GEMINI_API_KEY blank. Environment variables override the file. Never use VITE_ variables, paste keys into chat or commit the file.
@@ -79,3 +79,11 @@ preview = workspace(updated)
 ```
 
 Options support select, deactivate and reconsider. Requirements support deactivate and activate. Pass the latest state and the revision on which the action was based. Use workspace(state, order=(question_id,)) for a manual priority override. No HTTP mutation endpoint or persistence has been added. Run `(cd backend && .venv/bin/python -m pytest tests/test_scope.py -q)` for the deterministic scenarios. No keys needed.
+
+## CP-05 living tree
+
+Run both servers above. The real action uses the configured backend provider. Keep personal information out of prompts. Select Willow Bakery for a synthetic mixed tree or Crowded tree for a larger example. Refresh clears the workspace.
+
+Select a leaf with a click, Enter or Space. Use the small plus and minus circles to unfold or fold known branches. Show alternatives reveals proposed and inactive choices. Select Catalogue and Show Scope Ripple to trace recorded dependencies. Drag the canvas or use arrow keys while focused. Wheel or plus and minus zoom, Home fits and Reset returns to 100%. Drag the panel divider or focus it and use left and right arrows.
+
+With both servers up and Google Chrome installed, run `npm --prefix frontend run e2e`. This refreshes synthetic screenshots. The live case is opt-in. Only with confirmed free quota, run `LIVE_GROQ=1 npm --prefix frontend run e2e -- --grep live` to submit one fixed synthetic request. Model results can vary. See the [verification report](docs/CP-05-VERIFICATION.md).

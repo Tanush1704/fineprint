@@ -1,0 +1,240 @@
+import type { TreeNode, Workspace } from './domain.generated'
+
+export type Measure = (text: string) => number
+export type Point = { x: number; y: number }
+export type Box = Point & { w: number; h: number }
+export type Placed = Box & {
+  node: TreeNode
+  side: number
+  label: string
+  textWidth: number
+  path: string
+  branch: boolean
+  depth: number
+}
+export type Layout = {
+  nodes: Placed[]
+  width: number
+  left: number
+  height: number
+  trunk: string
+  root: TreeNode
+  title: string
+}
+
+export function status(n: TreeNode) {
+  if (n.option) return n.option.lifecycle === 'Active' ? 'Selected option' : n.option.lifecycle
+  if (!n.requirement) return n.kind
+  if (n.requirement.lifecycle === 'Inactive') return 'Inactive'
+  if (!n.available) return 'Conditional'
+  if (n.requirement.lifecycle === 'Proposed' && n.requirement.classification === 'Confirmed')
+    return 'Proposed'
+  return n.requirement.classification
+}
+
+export function indexTree(w: Workspace) {
+  if (!w || !Array.isArray(w.nodes) || !w.nodes.length) throw Error('Missing project root.')
+  const index = new Map<string, TreeNode>(w.nodes.map((n) => [n.id, n]))
+  const root = index.get(w.root_id)
+  if (!root || root.kind !== 'Project' || root.parent_id !== null || index.size !== w.nodes.length)
+    throw Error('Invalid tree root.')
+  const seen = new Set<string>()
+  const stack = [root]
+  while (stack.length) {
+    const n = stack.pop()!
+    if (
+      seen.has(n.id) ||
+      !n.label?.trim() ||
+      !Array.isArray(n.child_ids) ||
+      (n.kind === 'Requirement' && n.requirement?.id !== n.id) ||
+      (n.kind === 'Alternative' && n.option?.id !== n.id)
+    )
+      throw Error('Invalid scope node.')
+    seen.add(n.id)
+    for (const id of n.child_ids) {
+      const child = index.get(id)
+      if (!child || child.parent_id !== n.id) throw Error('Broken scope branch.')
+      stack.push(child)
+    }
+  }
+  if (seen.size !== index.size) throw Error('Disconnected scope branch.')
+  return index
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+export function shorten(text: string, max: number, measure: Measure) {
+  const label = text.replace(/\s+/gu, ' ').trim()
+  if (measure(label) <= max) return label
+  let part = ''
+  for (const { segment } of segmenter.segment(label)) {
+    if (measure(part + segment + '…') > max) break
+    part += segment
+  }
+  return part.trimEnd() + '…'
+}
+
+export function initialFold(w: Workspace, narrow: boolean) {
+  const index = indexTree(w)
+  const limit = narrow ? 9 : 27
+  let total = 0
+  const fold = new Set<string>()
+  const queue = [{ id: w.root_id, depth: 0 }]
+  for (const { id, depth } of queue) {
+    const ids = index.get(id)!.child_ids
+    if (depth && ids.length && (depth >= (narrow ? 1 : 4) || total + ids.length > limit))
+      fold.add(id)
+    else {
+      total += ids.length
+      for (const child of ids) queue.push({ id: child, depth: depth + 1 })
+    }
+  }
+  return fold
+}
+
+// Each crown owns a vertical interval. Descendants occupy disjoint subintervals
+// beyond the parent's measured label. All coordinates are local to the trunk base.
+export function layout(
+  w: Workspace,
+  width: number,
+  height: number,
+  measure: Measure,
+  collapsed: ReadonlySet<string>,
+  alternatives: boolean,
+): Layout {
+  const index = indexTree(w)
+  const root = index.get(w.root_id)!
+  const narrow = width < 580
+  const labelMax = narrow
+    ? Math.max(76, Math.min(120, width / 2 - 88))
+    : Math.min(161, width * 0.18)
+  function visible(id: string) {
+    const n = index.get(id)!
+    return (
+      alternatives ||
+      (n.option ? n.option.lifecycle === 'Active' : n.requirement?.lifecycle !== 'Inactive')
+    )
+  }
+  function plan(id: string): Plan {
+    const n = index.get(id)!
+    const label = shorten(n.label, labelMax, measure)
+    const ids = n.child_ids.filter(visible)
+    const children = collapsed.has(id) ? [] : ids.map(plan)
+    const textWidth = Math.ceil(measure(label))
+    const span = 24 + textWidth + (ids.length ? 26 : 0)
+    const units = children.length ? children.reduce((sum, c) => sum + c.units, 0) + 0.48 : 1
+    const reach = span + (children.length ? Math.max(...children.map((c) => c.reach)) + 39 : 0)
+    return { n, label, textWidth, span, units, reach, children, branch: ids.length > 0 }
+  }
+  type Plan = {
+    n: TreeNode
+    label: string
+    textWidth: number
+    span: number
+    units: number
+    reach: number
+    children: Plan[]
+    branch: boolean
+  }
+  const main = root.child_ids.filter(visible).map(plan)
+  const wings: Plan[][] = [[], []]
+  const weights = [0, 0]
+  for (const p of main) {
+    const side = weights[1] <= weights[0] ? 1 : 0
+    wings[side].push(p)
+    weights[side] += p.units
+  }
+  const nodes: Placed[] = []
+  const base = Math.min(112, Math.max(62, height * 0.19))
+  const crown = Math.max(height * 0.64, Math.max(...weights) * 40)
+  const bounds = [width * 0.3, width * 0.3]
+  let top = -base
+  const maxReach = Math.max(0, ...main.map((m) => m.reach))
+  const space = Math.max(narrow ? 22 : 52, width / 2 - maxReach - 30)
+  const startX = Math.min(width * 0.215, Math.max(width * 0.17, space))
+  const stem = Math.min(14, width * 0.018)
+  const trunk = 'M0 0 C0 ' + -base * 0.52 + ' ' + -stem * 0.27 + ' ' + -base * 0.75 + ' 0 ' + -base
+  function place(
+    p: Plan,
+    side: number,
+    x: number,
+    y0: number,
+    band: number,
+    parent: Point,
+    depth: number,
+  ) {
+    const y = y0 + band * (p.children.length ? 0.69 : 0.44)
+    const end = side * x
+    const dx = end - parent.x,
+      dy = y - parent.y
+    const path =
+      'M' +
+      parent.x +
+      ' ' +
+      parent.y +
+      ' C' +
+      (parent.x + dx * (depth === 1 ? 0.035 : 0.44)) +
+      ' ' +
+      (parent.y + dy * 0.79) +
+      ' ' +
+      (end - dx * 0.47) +
+      ' ' +
+      (y - dy * 0.17) +
+      ' ' +
+      end +
+      ' ' +
+      y
+    nodes.push({
+      x: end,
+      y,
+      w: p.span,
+      h: 32,
+      label: p.label,
+      textWidth: p.textWidth,
+      node: p.n,
+      path,
+      side,
+      branch: p.branch,
+      depth,
+    })
+    const wing = side === 1 ? 1 : 0
+    bounds[wing] = Math.max(bounds[wing], x + p.span + 14)
+    top = Math.min(top, y - 24)
+    let cursor = y0
+    const row = band / p.units
+    p.children.forEach((c, i) => {
+      const distance = 34 + Math.min(22, space * 0.12) + (i % 2) * 6
+      place(
+        c,
+        side,
+        x + p.span + distance,
+        cursor,
+        c.units * row,
+        { x: side * (x + p.span - 13), y },
+        depth + 1,
+      )
+      cursor += row * c.units
+    })
+  }
+  wings.forEach((items, i) => {
+    if (!items.length) return
+    const side = i === 0 ? -1 : 1
+    const row = crown / Math.max(1.6, weights[i])
+    let cursor = -base - crown + (i === 0 ? 18 : 0)
+    items.forEach((p, j) => {
+      const band = row * p.units
+      const spread = items.length === 1 ? 0.76 : 0.6 + (0.4 * j) / (items.length - 1)
+      const x = Math.min(startX * spread, Math.max(narrow ? 28 : 96, width / 2 - p.reach - 24))
+      place(p, side, x, cursor, band, { x: 0, y: -base + 1 + (j * base * 0.45) / items.length }, 1)
+      cursor += band
+    })
+  })
+  return {
+    nodes,
+    width: bounds[0] + bounds[1],
+    left: bounds[0],
+    height: 48 - top,
+    trunk,
+    root,
+    title: shorten(root.label, Math.min(310, width * 0.76), (s) => measure(s) * 1.24),
+  }
+}

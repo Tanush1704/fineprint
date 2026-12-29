@@ -10,3 +10,9 @@ Use Minimal Willow Bakery Decision Tree as the primary composition and the botan
 - The right panel resizes and collapses. Brief and Evidence tabs expose editing, confirmed checklist, open decisions and verbatim excerpts with origin and revision. Keep selected item in sync both ways.
 - Reserve a compact row for the next question and copy action. Keep the reply composer and Review reply accessible during navigation. Show pending changes at affected branches with approve, reject and undo controls.
 - On narrow screens offer a collapsible panel and document access without obscuring the composer. Provide keyboard navigation, visible focus, labelled controls, generous hit areas independent of leaf size, readable contrast and reduced motion. Never depend on colour or hover alone.
+
+## CP-05 implementation
+
+The initial screen pairs the real request form with separate, labelled synthetic examples. In the workspace the inspector starts at 30% and resizes between 23% and 49%. At 750 CSS pixels and below it opens as a dismissible sheet. Close it to restore access to the bottom controls. Brief and Evidence are read-only. Document controls are deferred and the reply row is disabled.
+
+The CSS palette uses paper #F8F6EE, forest #31543C and darker amber for contrast. Hollow green junctions represent projected categories. Dashed amber plus leaves represent proposed options. The small circular controls after labels toggle existing children. Long labels end at grapheme boundaries with full text in accessible names and the inspector. The initial layout folds deep or crowded levels to preserve type size. Explicit fit can shrink a fully expanded graph. Selection and Scope Ripple emphasise existing paths without adding unrelated edges.

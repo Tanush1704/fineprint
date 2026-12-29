@@ -1,0 +1,351 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Workspace, TreeNode } from './domain.generated'
+import { initialFold, indexTree, layout, status } from './layout'
+
+export function Icon({ name }: { name: string }) {
+  const paths: Record<string, string> = {
+    fit: 'M3 9V4H9 M15 4H21V9 M21 15V20H15 M9 20H3V15',
+    panel: 'M3 4H21V20H3Z M14 4V20',
+    copy: 'M8 8H20V21H8Z M4 16H3V3H15V4',
+    tree: 'M12 22V3 M12 17Q12 10 4 10 M12 13Q12 6 20 6 M12 20Q12 15 19 15',
+    reset: 'M4 5V11H10 M4 11A8 8 0 1 1 6 18',
+    arrow: 'M4 12H20 M14 6L20 12L14 18',
+    plus: 'M5 12H19 M12 5V19',
+    minus: 'M5 12H19',
+    close: 'M6 6L18 18 M6 18L18 6',
+    back: 'M20 12H4 M10 6L4 12L10 18',
+    down: 'M5 9L12 16L19 9',
+    check: 'M4 12L10 18L20 6',
+    send: 'M3 4L21 12L3 20L6 12Z M6 12H21',
+  }
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  )
+}
+
+const symbols: Record<string, string> = {
+  Conditional: '◇',
+  Confirmed: '✓',
+  Unclear: '?',
+  Conflict: '!',
+  Inactive: '−',
+  Proposed: '+',
+  Missing: '○',
+  Category: '',
+  'Selected option': '✓',
+}
+export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
+  const st = status(node)
+  return (
+    <g className={'leaf ' + st}>
+      <path transform={'scale(' + side + ' 1)'} d="M-8 7 C-12 -4 -3 -10 9 -10 C11 1 6 11 -8 7 Z" />
+      <text y="3.4" textAnchor="middle">
+        {symbols[st]}
+      </text>
+    </g>
+  )
+}
+
+type Camera = { x: number; y: number; k: number }
+const limit = (k: number) => Math.max(0.35, Math.min(2.6, k))
+const ctx = document.createElement('canvas').getContext('2d')!
+ctx.font = '600 14px Arial'
+const measure = (s: string) => ctx.measureText(s).width
+type Props = {
+  view: Workspace
+  selected: string | null
+  onSelect: (id: string) => void
+  impacts: string[]
+  panel: boolean
+  togglePanel: () => void
+}
+export function Tree({ view, selected, onSelect, impacts, panel, togglePanel }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 900, h: 550 })
+  const [alternatives, setAlternatives] = useState(false)
+  const [manualFold, setFold] = useState<Set<string> | null>(null)
+  const [camera, setCamera] = useState<Camera | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
+  const drag = useRef<{ x: number; y: number; start: Camera } | null>(null)
+  const index = useMemo(() => indexTree(view), [view])
+  useLayoutEffect(() => {
+    const el = box.current!
+    const resize = () => {
+      setCamera(null)
+      setSize({ w: Math.max(260, el.clientWidth), h: Math.max(200, el.clientHeight - 52) })
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  // Fold the deepest populated level first if the initial view would be unreadable.
+  const { scene, fold } = useMemo(() => {
+    const fold = manualFold ?? initialFold(view, size.w < 580)
+    const arrange = () => layout(view, size.w, size.h, measure, fold, alternatives)
+    let scene = arrange()
+    while (!manualFold && (scene.width * 0.8 > size.w - 12 || scene.height * 0.8 > size.h - 16)) {
+      const branches = scene.nodes.filter((p) => p.branch && !fold.has(p.node.id))
+      if (!branches.length) break
+      const deepest = Math.max(...branches.map((p) => p.depth))
+      for (const p of branches) if (p.depth === deepest) fold.add(p.node.id)
+      scene = arrange()
+    }
+    return { scene, fold }
+  }, [view, size, manualFold, alternatives])
+  const fit = Math.min(1.14, (size.w - 12) / scene.width, (size.h - 16) / scene.height)
+  const home = (k: number) => ({
+    x: size.w / 2 + (scene.left - scene.width / 2) * k,
+    y: size.h - 39 * k - 5,
+    k,
+  })
+  const cam = camera ?? home(Math.max(0.77, fit))
+  const zoom = (factor: number, x = size.w / 2, y = size.h / 2) => {
+    const k = limit(cam.k * factor)
+    setCamera({ x: x - ((x - cam.x) * k) / cam.k, y: y - ((y - cam.y) * k) / cam.k, k })
+  }
+  useEffect(() => {
+    const el = box.current!
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = el.getBoundingClientRect()
+      zoom(
+        Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.003),
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+      )
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  })
+  function toggle(id: string) {
+    setFold((old) => {
+      const next = new Set(old ?? fold)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setCamera(null)
+  }
+  const active = new Set<string>()
+  let parent = hover || selected
+  while (parent) {
+    active.add(parent)
+    parent = index.get(parent)?.parent_id ?? null
+  }
+  const highlight = (id: string) => active.has(id) || impacts.includes(id)
+  const pan = (dx: number, dy: number) => setCamera({ ...cam, x: cam.x + dx, y: cam.y + dy })
+  return (
+    <>
+      <div className="toolbar">
+        <span className="tree-tab">
+          <Icon name="tree" />
+          Tree
+        </span>
+        <label>
+          <input
+            type="checkbox"
+            checked={alternatives}
+            onChange={(e) => {
+              setAlternatives(e.target.checked)
+              setCamera(null)
+            }}
+          />
+          <span className="switch" />
+          Show alternatives
+        </label>
+        <button
+          className="fit"
+          aria-label="Fit to view"
+          title="Fit to view"
+          onClick={() => setCamera(home(fit))}
+        >
+          <Icon name="fit" />
+          <span>Fit to view</span>
+        </button>
+        {!panel && (
+          <button onClick={togglePanel} aria-label="Open inspector">
+            <Icon name="panel" />
+          </button>
+        )}
+      </div>
+      <div className="canvas" ref={box}>
+        <svg
+          className="map"
+          tabIndex={0}
+          aria-label="Scope tree. Arrow keys pan, plus and minus zoom, Home fits the tree."
+          role="group"
+          onKeyDown={(e) => {
+            const moves: Record<string, [number, number]> = {
+              ArrowLeft: [50, 0],
+              ArrowRight: [-50, 0],
+              ArrowUp: [0, 50],
+              ArrowDown: [0, -50],
+            }
+            if (moves[e.key]) pan(...moves[e.key])
+            else if (['+', '='].includes(e.key)) zoom(1.2)
+            else if (e.key === '-') zoom(1 / 1.2)
+            else if (e.key === 'Home') setCamera(home(fit))
+            else return
+            e.preventDefault()
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || (e.target as Element).closest('[role=button]')) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { x: e.clientX, y: e.clientY, start: cam }
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (d)
+              setCamera({
+                ...d.start,
+                x: d.start.x + e.clientX - d.x,
+                y: d.start.y + e.clientY - d.y,
+              })
+          }}
+          onLostPointerCapture={() => (drag.current = null)}
+          onPointerUp={() => (drag.current = null)}
+        >
+          <g transform={'translate(' + cam.x + ' ' + cam.y + ') scale(' + cam.k + ')'}>
+            {scene.nodes.length > 0 && <path d={scene.trunk} className="trunk" />}
+            {scene.nodes.map((p) => (
+              <path
+                key={p.node.id}
+                d={p.path}
+                className={
+                  'limb ' +
+                  (highlight(p.node.id) ? 'hot' : active.size ? 'quiet' : '') +
+                  (status(p.node) === 'Inactive' ? ' inactive' : '')
+                }
+                strokeWidth={p.depth === 1 ? 1.75 : 1.35}
+              />
+            ))}
+            {scene.nodes.map((p) => {
+              const n = p.node,
+                id = n.id,
+                st = status(n)
+              const expand = fold.has(id)
+              const action = (e: React.KeyboardEvent, fn: () => void) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  fn()
+                }
+              }
+              const offset = p.side * (p.textWidth + 30)
+              return (
+                <g
+                  key={id}
+                  transform={'translate(' + p.x + ' ' + p.y + ')'}
+                  className={
+                    'sprig ' +
+                    (selected === id ? 'picked ' : '') +
+                    (highlight(id) ? 'emphasis' : active.size ? 'faint' : '')
+                  }
+                  onMouseEnter={() => setHover(id)}
+                  onMouseLeave={() => setHover(null)}
+                >
+                  <g
+                    role="button"
+                    tabIndex={0}
+                    aria-label={
+                      n.label +
+                      ', ' +
+                      st +
+                      (n.requirement?.lifecycle === 'Proposed' ? ', proposed' : '')
+                    }
+                    aria-pressed={selected === id}
+                    onFocus={() => {
+                      const x = cam.x + p.x * cam.k,
+                        y = cam.y + p.y * cam.k
+                      if (
+                        x < 20 ||
+                        x > size.w - 20 ||
+                        y < 20 ||
+                        y > size.h - 12 ||
+                        x + p.side * p.w * cam.k > size.w ||
+                        x + p.side * p.w * cam.k < 0
+                      )
+                        setCamera({
+                          ...cam,
+                          x: size.w / 2 - (p.x + (p.side * p.w) / 2) * cam.k,
+                          y: size.h / 2 - p.y * cam.k,
+                        })
+                    }}
+                    onKeyDown={(e) => action(e, () => onSelect(id))}
+                    onClick={() => onSelect(id)}
+                  >
+                    <title>{n.label + ' · ' + st}</title>
+                    <rect
+                      x={p.side === 1 ? -15 : -p.textWidth - 17}
+                      y="-17"
+                      width={p.textWidth + 32}
+                      height="34"
+                      fill="transparent"
+                    />
+                    <circle className="ring" r="14" />
+                    <Leaf node={n} side={p.side} />
+                    <text
+                      className="label"
+                      textAnchor={p.side === 1 ? 'start' : 'end'}
+                      x={p.side * 14}
+                      y="4.5"
+                    >
+                      {p.label}
+                    </text>
+                  </g>
+                  {p.branch && (
+                    <g
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={!expand}
+                      aria-label={(expand ? 'Expand ' : 'Collapse ') + n.label}
+                      transform={'translate(' + offset + ' 0)'}
+                      onClick={() => toggle(id)}
+                      onKeyDown={(e) => action(e, () => toggle(id))}
+                    >
+                      <circle r="13" fill="transparent" />
+                      <circle className="bud" r="8" />
+                      <text textAnchor="middle" y="4" className="budtext">
+                        {expand ? '+' : '−'}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )
+            })}
+            <text textAnchor="middle" y="25" className="root-label">
+              {scene.title}
+            </text>
+          </g>
+        </svg>
+        {!scene.nodes.length && (
+          <p className="empty">No scope items to display. Try a more specific request.</p>
+        )}
+        <div className="zoom">
+          <button title="Reset view" aria-label="Reset view" onClick={() => setCamera(home(1))}>
+            <Icon name="reset" />
+          </button>
+          <button aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>
+            <Icon name="minus" />
+          </button>
+          <output>{Math.round(cam.k * 100)}%</output>
+          <button aria-label="Zoom in" onClick={() => zoom(1.2)}>
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}

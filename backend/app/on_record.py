@@ -371,7 +371,11 @@ async def advisory(provider, source, pending, metrics):
 
 
 async def verify(
-    data: AnalysisInput, extraction: Analysis, provider: Provider | None = None
+    data: AnalysisInput,
+    extraction: Analysis,
+    provider: Provider | None = None,
+    *,
+    title: str = "Untitled project",
 ) -> Verified:
     start = time.monotonic()
     source = SourceMessage(id=data.source_id, origin="Client", text=data.text)
@@ -441,7 +445,7 @@ async def verify(
     )
     state = ProjectState(
         schema_version="1",
-        project=Project(id=f"project:{uuid4()}", title="Untitled project"),
+        project=Project(id=f"project:{uuid4()}", title=title),
         version=1,
         revisions=(Revision(version=1, event=event, snapshot=snapshot),),
     )

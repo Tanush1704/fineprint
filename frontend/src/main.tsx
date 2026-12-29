@@ -1,3 +1,4 @@
+import { Split, type Action, type Meter } from './Split'
 import { Brief, type Draft } from './BriefEditor'
 import { useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,7 +10,7 @@ import './style.css'
 
 type Result = { workspace: Workspace; state: ProjectState }
 const sampleNames = ['mixed', 'crowded']
-async function get<T>(url: string, body?: unknown): Promise<T> {
+async function get<T>(url: string, body?: unknown, record?: (usage: Meter) => void): Promise<T> {
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json' },
@@ -17,6 +18,7 @@ async function get<T>(url: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(55000),
   })
   const data = await response.json().catch(() => null)
+  if (data?.usage) record?.(data.usage)
   if (!response.ok)
     throw Error(
       typeof data?.detail === 'string'
@@ -77,13 +79,87 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
   const [ripple, setRipple] = useState<Ripple | null>(null)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [splitError, setSplitError] = useState('')
+  const [meters, setMeters] = useState<Record<string, Meter>>({})
+  const [alternatives, setAlternatives] = useState(false)
+  const [branches, setBranches] = useState(new Set<string>())
+  const [unfold, setUnfold] = useState<string | null>(null)
   const index = indexTree(view)
   const current = selected ? index.get(selected) : null
+  const owner = current?.option ? index.get(current.parent_id!) : current
+  const expose = (id: string) => {
+    setBranches((old) => new Set(old).add(id))
+    setUnfold(id)
+    setReveal((n) => n + 1)
+    select(id)
+    setFull(false)
+  }
+  const interpret = async (action: Action, target: string, label?: string) => {
+    if (lock.current || !owner) return
+    if (draft) {
+      setSplitError('Save or cancel the brief edit first.')
+      return
+    }
+    lock.current = true
+    setBusy(true)
+    setSplitError('')
+    try {
+      const result = await get<
+        Result & { parent: string; ripple: Ripple; usage: Meter | null; cached: boolean }
+      >(
+        '/scope/interpretations',
+        { state, version: state.version, action, target, label },
+        (usage) =>
+          setMeters((m) => {
+            const previous = m[owner.id]
+            if (!previous) return { ...m, [owner.id]: usage }
+            return {
+              ...m,
+              [owner.id]: {
+                attempts: previous.attempts + usage.attempts,
+                latency_ms: previous.latency_ms + usage.latency_ms,
+                input_tokens:
+                  previous.input_tokens === null || usage.input_tokens === null
+                    ? null
+                    : previous.input_tokens + usage.input_tokens,
+                output_tokens:
+                  previous.output_tokens === null || usage.output_tokens === null
+                    ? null
+                    : previous.output_tokens + usage.output_tokens,
+              },
+            }
+          }),
+      )
+      if (
+        result.state.project.id !== state.project.id ||
+        result.parent !== owner.id ||
+        result.state.version !== state.version + (result.cached ? 0 : 1) ||
+        result.workspace.version !== result.state.version ||
+        !indexTree(result.workspace).has(owner.id)
+      )
+        throw Error('Stale response. Reopen this decision.')
+      setHead({ state: result.state, workspace: result.workspace })
+
+      setNotice('')
+      setRipple(action === 'select' ? result.ripple : null)
+      expose(owner.id)
+      setEvidence(true)
+    } catch (e) {
+      setSplitError(message(e))
+    } finally {
+      setBusy(false)
+      lock.current = false
+    }
+  }
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
 
   const question = view.next_question
   const show = (id: string) => {
+    if (busy) return
+    setUnfold(null)
+    setSplitError('')
     select(id)
     setPanel(true)
     setEvidence(true)
@@ -114,6 +190,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         !indexTree(next.workspace).has(next.changed_id)
       )
         throw Error('Unexpected revision. Edit was not applied.')
+      setUnfold(null)
       setHead({ state: next.state, workspace: next.workspace })
       setRipple(null)
       select(next.changed_id)
@@ -186,7 +263,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
         {demo && <span className="demo">Synthetic demo</span>}
-        <button disabled={saving} onClick={back} className="new">
+        <button disabled={saving || busy} onClick={back} className="new">
           <Icon name="back" />
           Request
         </button>
@@ -215,6 +292,13 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         ) : (
           <>
             <Tree
+              branches={branches}
+              alternatives={alternatives}
+              setAlternatives={(v) => {
+                setAlternatives(v)
+                setBranches(new Set())
+              }}
+              unfold={unfold}
               tabs={tabs}
               reveal={reveal}
               view={view}
@@ -326,14 +410,31 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                       {current.option.origin} · {current.option.impact}
                     </p>
                   )}
-                  {current.expansion === 'Unexpanded' && (
-                    <p>Unexpanded · New interpretations will be available in CP-07.</p>
+                  {current.outdated && <p>Potentially outdated · Revisit the parent decision.</p>}
+                  {current.option && owner && (
+                    <button className="jump" onClick={() => show(owner.id)}>
+                      Compare interpretations
+                    </button>
                   )}
                 </section>
+                {current.requirement && (
+                  <Split
+                    key={current.id + ':' + view.version}
+                    parent={current}
+                    view={view}
+                    busy={busy || saving}
+                    run={interpret}
+                    error={splitError}
+                    meter={meters[current.id]}
+                    reveal={() => expose(current.id)}
+                  />
+                )}
                 <section>
-                  <h3>Source evidence</h3>
-                  {current.requirement?.evidence.length ? (
-                    current.requirement.evidence.map((ref, i) => (
+                  <h3>
+                    {current.option ? 'Parent wording · Proposal unconfirmed' : 'Source evidence'}
+                  </h3>
+                  {owner?.requirement?.evidence.length ? (
+                    owner.requirement.evidence.map((ref, i) => (
                       <div key={i}>
                         <blockquote>{ref.quote}</blockquote>
                         <small>

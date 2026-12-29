@@ -8,6 +8,7 @@ export interface Alternative {
   readonly origin: "Client" | "Freelancer" | "AI"
   readonly lifecycle: "Active" | "Inactive" | "Proposed"
   readonly member_ids: ReadonlyArray<string>
+  readonly details?: Interpretation | null
   readonly preferred?: boolean
   readonly expanded?: boolean
 }
@@ -15,7 +16,7 @@ export interface Alternative {
 export interface DecisionGroup {
   readonly id: string
   readonly requirement_id: string
-  readonly mode: "Exclusive" | "Compatible"
+  readonly mode: "Exclusive" | "Compatible" | "Unknown"
 }
 
 export interface Dependency {
@@ -28,6 +29,15 @@ export interface Evidence {
   readonly start: number
   readonly end: number
   readonly quote: string
+}
+
+export interface Interpretation {
+  readonly source_version: number
+  readonly explanation: string
+  readonly responsibilities: string
+  readonly dependencies: ReadonlyArray<string>
+  readonly follow_up: ReadonlyArray<string>
+  readonly further_expansion?: boolean
 }
 
 export interface Project {
@@ -144,6 +154,7 @@ export interface TreeNode {
   readonly option: Alternative | null
   readonly expansion: "Leaf" | "Unexpanded" | "Expanded"
   readonly available: boolean
+  readonly outdated?: boolean
 }
 
 export interface Workspace {

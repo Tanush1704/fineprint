@@ -42,3 +42,35 @@ test('unresolved and confirmed scope stay separate', () => {
   expect(copy.message).toBe(original.message)
   expect(copy.questions.split('\n')).toHaveLength(original.questions.length)
 })
+
+test('a preference stays pending and disappears from copy when stale', () => {
+  const parent = original.nodes.find((n) => n.requirement?.classification === 'Unclear')!
+  const label = 'Optional delivery channel'
+  const option = {
+    ...parent,
+    id: 'channel',
+    parent_id: parent.id,
+    label,
+    kind: 'Alternative',
+    requirement: null,
+    child_ids: [],
+    option: {
+      id: 'channel',
+      group_id: 'channels',
+      label,
+      impact: 'Delivery method',
+      origin: 'AI',
+      lifecycle: 'Proposed',
+      member_ids: [],
+      preferred: true,
+    },
+  } as const
+  const nodes = original.nodes.map((n) =>
+    n === parent ? { ...n, child_ids: [...n.child_ids, option.id] } : n,
+  )
+  const display = (outdated: boolean) =>
+    brief({ ...original, nodes: [...nodes, { ...option, outdated }] })
+  expect(display(false).document).toContain('Preferred proposal · ' + label)
+  expect(display(false).checklist).toEqual(brief(original).checklist)
+  expect(display(true).document).toEqual(brief(original).document)
+})

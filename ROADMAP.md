@@ -38,4 +38,8 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 
 ## CP-06 verification
 
-[Living brief verification](docs/CP-06-VERIFICATION.md) covers inline edits, revision safety, evidence, checklist, clipboard and layout. CP-07 awaits approval. Proposed next work is explicit on-demand expansion for a selected decision, validation against the same revision and a comparison of proposed options and known consequences. Keep unselected alternatives outside current scope.
+[Living brief verification](docs/CP-06-VERIFICATION.md) covers inline edits, revision safety, evidence, checklist, clipboard and layout. CP-06 approved.
+
+## CP-07 verification
+
+[Split View and on-demand interpretations](docs/CP-07-VERIFICATION.md) covers proposed alternatives, context changes, deterministic impacts and pending brief preferences. Await review before CP-08 Redline.

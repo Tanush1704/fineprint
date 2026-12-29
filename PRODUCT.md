@@ -47,3 +47,7 @@ Present the highest-impact eligible question, an ordered list and a copyable mes
 Use Tree for contextual edits or Document for the full reading view. The brief groups active confirmed work by purpose and marks pending items To be confirmed. The overview summarises up to three confirmed deliverables or capabilities. Edit a row with its pencil, or add a typed proposal. Formatting can preserve proof. New wording remains a freelancer proposal until fresh client evidence exists. Earlier quotations remain available through Evidence.
 
 The checklist contains confirmed active deliverables only. Empty boxes in plain-text copies are for the recipient's use. Fineprint does not track completion. Copy the full brief, checklist, ranked questions or a short client message. Nothing is sent automatically.
+
+## Exploring an open decision
+
+A freelancer can compare interpretations where the scope is unclear or missing, add another idea, or leave the question open. Preferring an option records a proposal. Only exclusive competitors are set aside automatically. Uncertain relationships preserve every option. Client wording supports the parent decision alone. Preferences never resolve the question or add confirmed work. The user can revisit a choice and inspect recorded dependencies without spending more AI quota.

@@ -151,7 +151,9 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
           </h3>
           {s.pending && <small>To be confirmed</small>}
           {s.rows.map(({ node, text }, i) =>
-            draft?.target === node.id && s.rows.findIndex((r) => r.node.id === node.id) === i ? (
+            s.heading !== 'Preferred interpretations' &&
+            draft?.target === node.id &&
+            s.rows.findIndex((r) => r.node.id === node.id) === i ? (
               <div key={node.id}>{editor}</div>
             ) : (
               <div className="entry" key={i}>
@@ -172,6 +174,7 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
                   </span>
                 </button>
                 <button
+                  hidden={s.heading === 'Preferred interpretations'}
                   className="pencil"
                   disabled={!!draft}
                   aria-label={'Edit ' + node.label}

@@ -30,3 +30,7 @@ CP-05 used OpenAI Codex for the custom SVG layout, interface, read-only API brid
 CP-05.1 used OpenAI Codex for failure tracing, extraction schemas, deterministic compound rules, decision projection, styling, fixtures, regression tests and browser review. The user provided a real request for authorised Groq testing. Its text and screenshots remain outside the repository. The school and clinic examples are synthetic inputs submitted through the same live endpoint. No new dependencies or providers.
 
 CP-06 used OpenAI Codex for deterministic edit handling, frontend document projections, clipboard and browser tests, screenshots, documentation and the ownership wording regression. Six Groq-backed browser submissions included the previously authorised private bakery case and synthetic examples. No new packages or services. Private client captures remain outside Git.
+
+## CP-07 · 29 December 2026
+
+Codex assisted with the interpretation contract, prompt and validation, canonical revisions and projections, React comparison and branch controls, regression tests, browser inspection, captures and documentation. Groq openai/gpt-oss-120b supplied live analysis and proposed interpretations. The manual Willow case exercises an existing synthetic graph. Offline failure tests use controlled responses. No new runtime dependency, paid service or external project code was added. See [observations and limits](CP-07-VERIFICATION.md).

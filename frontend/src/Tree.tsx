@@ -49,13 +49,13 @@ const symbols: Record<string, string> = {
 export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
   const st = status(node)
   return (
-    <g className={'leaf ' + st}>
+    <g className={'leaf ' + st + (node.option?.preferred && !node.outdated ? ' preferred' : '')}>
       <path
         transform={'scale(' + side + ' 1)'}
         d="M-10 9 C-9 4 -13 -5 -2 -8 C3 -9 7 -9 11 -12 C10 -7 12 3 4 7 C-1 10 -5 7 -10 9 Z"
       />
       <text y="3.4" textAnchor="middle">
-        {symbols[st]}
+        {node.option?.preferred && !node.outdated ? '★' : symbols[st]}
       </text>
     </g>
   )
@@ -67,6 +67,10 @@ const ctx = document.createElement('canvas').getContext('2d')!
 ctx.font = '400 14px Arial'
 const measure = (s: string) => ctx.measureText(s).width
 type Props = {
+  branches: ReadonlySet<string>
+  alternatives: boolean
+  setAlternatives: (v: boolean) => void
+  unfold: string | null
   tabs: React.ReactNode
   reveal: number
   view: Workspace
@@ -77,6 +81,10 @@ type Props = {
   togglePanel: () => void
 }
 export function Tree({
+  branches,
+  alternatives,
+  setAlternatives,
+  unfold,
   tabs,
   reveal,
   view,
@@ -88,7 +96,7 @@ export function Tree({
 }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 900, h: 550 })
-  const [alternatives, setAlternatives] = useState(false)
+
   const [manualFold, setFold] = useState<Set<string> | null>(null)
   const [camera, setCamera] = useState<Camera | null>(null)
   const [hover, setHover] = useState<string | null>(null)
@@ -108,7 +116,7 @@ export function Tree({
   // Fold the deepest populated level first if the initial view would be unreadable.
   const { scene, fold } = useMemo(() => {
     const fold = manualFold ?? initialFold(view, size.w < 580)
-    const arrange = () => layout(view, size.w, size.h, measure, fold, alternatives)
+    const arrange = () => layout(view, size.w, size.h, measure, fold, alternatives, branches)
     let scene = arrange()
     while (!manualFold && (scene.width * 0.8 > size.w - 12 || scene.height * 0.8 > size.h - 16)) {
       const branches = scene.nodes.filter((p) => p.branch && !fold.has(p.node.id))
@@ -118,7 +126,7 @@ export function Tree({
       scene = arrange()
     }
     return { scene, fold }
-  }, [view, size, manualFold, alternatives])
+  }, [view, size, manualFold, alternatives, branches])
   const fit = Math.min(1.14, (size.w - 12) / scene.width, (size.h - 16) / scene.height)
   const home = (k: number) => ({
     x: size.w / 2 + (scene.left - scene.width / 2) * k,
@@ -129,6 +137,12 @@ export function Tree({
   const revealed = useRef(-1)
   useLayoutEffect(() => {
     if (!selected || !reveal || revealed.current === reveal) return
+    if (unfold === selected && fold.has(selected)) {
+      const next = new Set(fold)
+      next.delete(selected)
+      setFold(next)
+      return
+    }
     const p = scene.nodes.find((n) => n.node.id === selected)
     if (!p) {
       const next = new Set(fold)
@@ -145,7 +159,7 @@ export function Tree({
     if (fit < 0.77)
       setCamera({ k: 1, x: size.w / 2 - p.x - (p.side * p.w) / 2, y: size.h / 2 - p.y })
     else setCamera(null)
-  }, [selected, reveal, scene, index, fold, fit, size])
+  }, [selected, reveal, scene, index, fold, fit, size, unfold, setAlternatives])
   const zoom = (factor: number, x = size.w / 2, y = size.h / 2) => {
     const k = limit(cam.k * factor)
     setCamera({ x: x - ((x - cam.x) * k) / cam.k, y: y - ((y - cam.y) * k) / cam.k, k })
@@ -179,7 +193,10 @@ export function Tree({
     active.add(parent)
     parent = index.get(parent)?.parent_id ?? null
   }
-  const highlight = (id: string) => active.has(id) || impacts.includes(id)
+  const highlight = (id: string) =>
+    active.has(id) ||
+    impacts.includes(id) ||
+    (index.get(id)?.parent_id === selected && !!index.get(id)?.option)
   const pan = (dx: number, dy: number) => setCamera({ ...cam, x: cam.x + dx, y: cam.y + dy })
   return (
     <>
@@ -294,7 +311,9 @@ export function Tree({
                       n.label +
                       ', ' +
                       st +
-                      (n.requirement?.lifecycle === 'Proposed' ? ', proposed' : '')
+                      (n.requirement?.lifecycle === 'Proposed' ? ', proposed' : '') +
+                      (n.option?.preferred && !n.outdated ? ', preferred' : '') +
+                      (n.outdated ? ', potentially outdated' : '')
                     }
                     aria-pressed={selected === id}
                     onFocus={() => {

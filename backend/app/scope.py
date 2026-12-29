@@ -4,6 +4,8 @@ import re
 from collections import defaultdict, deque
 from typing import Literal
 
+from pydantic import Field
+
 from .analysis import _OVERRIDE
 from .domain import (
     Alternative,
@@ -28,6 +30,7 @@ class TreeNode(Record):
     option: Alternative | None
     expansion: Literal["Leaf", "Unexpanded", "Expanded"]
     available: bool
+    outdated: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class Link(Record):
@@ -576,6 +579,68 @@ def display_label(r):
     return label[:1].upper() + label[1:]
 
 
+def interpretation_context(graph, rid):
+    """Only source-backed scope relevant to this decision enters the prompt."""
+    r = graph.reqs.get(rid)
+    if not r or not graph.eligible(rid):
+        return None
+    adjacent = {edge.source for edge in graph.parents[rid]} | {
+        edge.target for edge in graph.edges[rid]
+    }
+    features = [
+        x
+        for x in graph.reqs.values()
+        if x.category == "feature"
+        and x.classification == "Confirmed"
+        and graph.eligible(x.id)
+    ]
+    # Limit broad project context to the main user activities.
+    adjacent.update(x.id for x in features[:4])
+    scope = [
+        x
+        for x in graph.reqs.values()
+        if x.id != rid
+        and graph.eligible(x.id)
+        and x.classification == "Confirmed"
+        and (
+            x.id in adjacent
+            or x.category in {"deliverable", "exclusion", "constraint", "deadline"}
+        )
+    ]
+    return {
+        "project": graph.state.project.title,
+        "decision": r.claim,
+        "category": r.category,
+        "status": r.classification,
+        "wording": [e.quote for e in r.evidence],
+        "confirmed": [(x.category, x.claim) for x in scope],
+    }
+
+
+def outdated_options(graph):
+    contexts = {}
+    stale = set()
+    for option in graph.options.values():
+        if not option.details:
+            continue
+        rid = graph.groups[option.group_id].requirement_id
+        version = option.details.source_version
+        if version not in contexts:
+            contexts[version] = Graph(
+                graph.state.model_copy(
+                    update={
+                        "revisions": graph.state.revisions[:version],
+                        "version": version,
+                    }
+                )
+            )
+        if interpretation_context(graph, rid) != interpretation_context(
+            contexts[version], rid
+        ):
+            stale.add(option.id)
+    return stale
+
+
 def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
     graph = Graph(state)
     questions, decisions = rank(graph)
@@ -655,6 +720,7 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
             requirement=r,
             expansion=expansion,
         )
+    stale = outdated_options(graph)
     for a in graph.options.values():
         owner = graph.groups[a.group_id].requirement_id
         add(
@@ -666,6 +732,7 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
             option=a,
             expansion="Expanded" if a.expanded or a.member_ids else "Unexpanded",
         )
+        nodes[a.id]["outdated"] = a.id in stale
     for identity, data in nodes.items():
         if children[identity] and data["expansion"] == "Leaf":
             data["expansion"] = "Expanded"

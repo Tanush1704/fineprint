@@ -825,3 +825,66 @@ section p {
   font: 20px/1.45 Georgia;
   color: var(--ink);
 }
+.split .ripple {
+  margin: 12px 0;
+  padding: 10px 14px;
+}
+.choice {
+  border-top: 1px solid var(--rule);
+  margin: 12px 0;
+  padding-top: 14px;
+}
+.choice h4 {
+  margin: 6px 0;
+  font: 20px Georgia;
+  color: var(--green);
+}
+.choice p,
+.choice summary,
+.other summary {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.choice small {
+  color: #875718;
+}
+.choice.Inactive small,
+.choice.Inactive h4 {
+  color: var(--muted);
+}
+.choice.preferred {
+  border-left: 2px solid var(--amber);
+  padding-left: 12px;
+}
+.choice summary,
+.other summary {
+  margin-top: 12px;
+  color: var(--green);
+  font-weight: 600;
+}
+.choice summary:before,
+.other summary:before {
+  content: '+';
+}
+.choice details[open] summary:before,
+.other[open] summary:before {
+  content: '−';
+}
+.other input {
+  padding: 9px;
+  width: 100%;
+  margin: 8px 0;
+  border: 1px solid var(--rule);
+  background: var(--light);
+}
+.meter {
+  display: block;
+  margin: 14px 0;
+}
+.leaf.preferred path {
+  stroke-dasharray: none;
+  stroke-width: 2.3;
+}
+button[hidden] {
+  display: none;
+}

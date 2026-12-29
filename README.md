@@ -97,3 +97,9 @@ Local browser checks write under frontend/test-results. With both servers runnin
 Open a synthetic example or analyse a request. Use Document to read and edit the full brief. The same pencil controls appear in the Tree inspector. Enter saves an item, Escape cancels. Open Checklist to copy confirmed deliverables separately. Copy questions takes all prioritised questions and Copy client message takes up to three. Clipboard access requires browser permission. Copy your work before leaving the project or refreshing.
 
 Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers up for offline browser checks. With a free-only provider configuration and available quota, `LIVE_BRIEF=1 npm --prefix frontend run e2e -- --grep "live analysis to edit"` submits one synthetic portal request. [Verification and browser captures](docs/CP-06-VERIFICATION.md).
+
+## CP-07 Split View
+
+Select an open decision and choose **Explore interpretations** in Evidence. This sends the decision, its wording and selected confirmed context to the configured backend provider. **Other interpretation** works without AI. Prefer, set aside or reconsider an option in the inspector. The brief includes current preferences under pending work. Reloading loses in-memory work.
+
+With both servers running, use `npm --prefix frontend run e2e -- --grep-invert live` for local checks. With free quota available, `SPLIT_CASE=Florist npm --prefix frontend run e2e -- --grep "live split Florist"` exercises analysis and generation. Substitute School in both positions for certificates. Each live check consumes quota and checks for multiple options in these specific examples. Fresh captures go to frontend/test-results. See [results and checkpoint screenshots](docs/CP-07-VERIFICATION.md).

@@ -97,7 +97,17 @@ class Dependency(Record):
 class DecisionGroup(Record):
     id: Text
     requirement_id: Text
-    mode: Literal["Exclusive", "Compatible"]
+    mode: Literal["Exclusive", "Compatible", "Unknown"]
+
+
+class Interpretation(Record):
+    source_version: Index
+    explanation: Text
+    responsibilities: str
+    dependencies: tuple[Text, ...]
+    follow_up: tuple[Text, ...]
+    # Potential dependencies are prose, never graph edges.
+    further_expansion: bool = False
 
 
 class Alternative(Record):
@@ -108,6 +118,9 @@ class Alternative(Record):
     origin: Origin
     lifecycle: Lifecycle
     member_ids: tuple[Text, ...]
+    details: Interpretation | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     # Sparse extensions keep older snapshots unchanged on round trip.
     preferred: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     expanded: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
@@ -288,6 +301,13 @@ class ProjectState(Record):
                 if key in seen and (key not in previous or seen[key] != type(item)):
                     raise ValueError("Reused ID or changed entity type")
                 seen[key] = type(item)
+                if isinstance(item, Alternative) and item.details:
+                    if not 1 <= item.details.source_version < number:
+                        raise ValueError("Invalid interpretation source revision")
+                    if item.origin == "AI" and item.lifecycle == "Active":
+                        raise ValueError(
+                            "Generated interpretations cannot confirm themselves"
+                        )
                 if isinstance(item, ProposedChange):
                     if key in previous and previous[key] != item:
                         raise ValueError("Reissue changes with a new ID")

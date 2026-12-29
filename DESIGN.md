@@ -24,3 +24,7 @@ A tapered trunk narrows from 5.6 to 2 SVG units. Side branches thin with depth. 
 ## CP-06 editorial workspace
 
 Tree and Document share an inline editor and one selected requirement. A pencil opens the wording field. Enter saves and Escape cancels. Selecting an item reveals evidence and expands its tree path. Show in brief returns to the matching row. Document uses a centred reading column, serif headings and subtle rules. Its evidence panel is dismissible. On phones close the sheet to see the full canvas. The checklist is a disclosure. Pending sections carry a visible To be confirmed label and copied rows repeat it individually.
+
+## Split View in the evidence inspector
+
+Grow outlined proposal leaves under the selected decision. A star and text identify a preference. Grey keeps inactive options visible for reconsideration. Keep the existing status palette and use the underlying requirement weight to stabilise branch placement. Reveal one decision at a time or use the global alternatives control. The inspector stacks scope differences and discloses responsibilities, dependencies and follow-ups on demand. Keep keyboard actions and explicit relationship labels available without hover. Show outdated suggestions in history and omit them from current preferences.

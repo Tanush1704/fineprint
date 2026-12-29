@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function shot(p: Page, name: string) {
   await p.mouse.move(1, 1)
-  await p.screenshot({ path: '../docs/screenshots/cp06/' + name + '.png' })
+  await p.screenshot({ path: 'test-results/screenshots/cp06/' + name + '.png' })
 }
 async function read(p: Page, label: string) {
   await button(p, label).click()

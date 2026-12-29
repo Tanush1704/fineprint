@@ -100,6 +100,7 @@ export function layout(
   measure: Measure,
   collapsed: ReadonlySet<string>,
   alternatives: boolean,
+  revealed: ReadonlySet<string> = new Set(),
 ): Layout {
   const index = indexTree(w)
   const root = index.get(w.root_id)!
@@ -111,6 +112,7 @@ export function layout(
     const n = index.get(id)!
     return (
       alternatives ||
+      (n.option && n.parent_id && revealed.has(n.parent_id)) ||
       (n.option ? n.option.lifecycle === 'Active' : n.requirement?.lifecycle !== 'Inactive')
     )
   }
@@ -138,8 +140,15 @@ export function layout(
   const main = root.child_ids.filter(visible).map(plan)
   const wings: Plan[][] = [[], []]
   const weights = [0, 0]
+  // Reserve sides from the underlying scope. Opening proposals only changes spacing.
+  function weight(node: TreeNode): number {
+    const children = node.child_ids.map((id) => index.get(id)!).filter((n) => !n.option)
+    return children.length ? children.reduce((sum, n) => sum + weight(n), 0) + 0.48 : 1
+  }
+  const reserved = [0, 0]
   for (const p of main) {
-    const side = weights[1] <= weights[0] ? 1 : 0
+    const side = reserved[1] <= reserved[0] ? 1 : 0
+    reserved[side] += weight(p.n)
     wings[side].push(p)
     weights[side] += p.units
   }

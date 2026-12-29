@@ -75,6 +75,19 @@ export function brief(view: Workspace) {
     .map((node) => ({ node, text: line(node.requirement!.claim) }))
   if (decisions.length) sections.push({ heading: 'Open decisions', rows: decisions, pending: true })
   if (review.length) sections.push({ heading: 'Needs review', rows: review, pending: true })
+  const preferences = view.nodes
+    .filter((n) => n.available && n.option?.preferred && !n.outdated)
+    .map((node) => ({
+      node: index.get(node.parent_id!)!,
+      text:
+        'Preferred proposal · ' +
+        line(node.label) +
+        ' (' +
+        line(index.get(node.parent_id!)!.label) +
+        ')',
+    }))
+  if (preferences.length)
+    sections.push({ heading: 'Preferred interpretations', rows: preferences, pending: true })
   const checklist = (grouped.get('Confirmed deliverables') ?? [])
     .map((r) => '- [ ] ' + r.text)
     .join('\n')

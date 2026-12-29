@@ -3,8 +3,10 @@ import time
 from collections import deque
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from . import split
 from .analysis import Analysis, AnalysisInput, Failure, analyse, decode
 from .domain import ProjectState, Text
 from .edit import Edit, Stale, Updated, revise
@@ -143,4 +145,49 @@ async def edit_brief(request: Request, response: Response) -> Updated:
         raise HTTPException(
             422,
             "Check the selected item and enter a changed, nonblank line of up to 500 characters.",
+        ) from None
+
+
+exploring = set()
+
+
+def split_provider():
+    now = time.monotonic()
+    while recent and now - recent[0] >= 60:
+        recent.popleft()
+    if len(recent) >= 10:
+        raise Failure(429, "Local request limit reached. Wait one minute.")
+    recent.append(now)
+    return configured()
+
+
+@app.post("/scope/interpretations")
+async def interpretations(request: Request, response: Response) -> split.Result:
+    response.headers["Cache-Control"] = "no-store"
+    body = await read_body(request, 1024 * 1024)
+    try:
+        decode(body.decode("utf-8"))
+        cmd = split.Command.model_validate_json(body)
+        key = (cmd.state.project.id, cmd.version, cmd.target)
+        if key in exploring:
+            raise HTTPException(409, "This decision is already being explored.")
+        exploring.add(key)
+        try:
+            return await split.apply(cmd, split_provider)
+        finally:
+            exploring.discard(key)
+    except split.AttemptFailure as exc:
+        return JSONResponse(
+            status_code=exc.status,
+            headers={"Cache-Control": "no-store"},
+            content={
+                "detail": exc.detail,
+                "usage": exc.usage.model_dump() if exc.usage else None,
+            },
+        )
+    except Failure as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+    except (ValueError, RecursionError):
+        raise HTTPException(
+            422, "Check the decision, revision and proposal wording."
         ) from None

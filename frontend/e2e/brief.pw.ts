@@ -1,0 +1,140 @@
+import { test, expect, type Page } from '@playwright/test'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+async function shot(p: Page, name: string) {
+  await p.mouse.move(1, 1)
+  await p.screenshot({ path: '../docs/screenshots/cp06/' + name + '.png' })
+}
+async function read(p: Page, label: string) {
+  await button(p, label).click()
+  await expect(button(p, label)).toHaveText('Copied')
+  return p.evaluate(() => navigator.clipboard.readText())
+}
+test.beforeEach(async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+})
+test('brief and revision round trip', async ({ page: p }) => {
+  await button(p, 'Willow Bakery').click()
+  await expect(p.locator('.decisions .line')).toHaveCount(5)
+  await shot(p, 'tree')
+  await button(p, 'Checklist').click()
+  await shot(p, 'checklist')
+  expect(await read(p, 'Copy checklist')).toBe('- [ ] Catalogue')
+  await button(p, 'Checklist').click()
+  const questions = await read(p, 'Copy questions')
+  const message = await read(p, 'Copy client message')
+  expect(questions.split('\n').length).toBeGreaterThan(3)
+  expect(message).toContain(questions.split('\n').slice(0, 3).join('\n'))
+  const brief = await read(p, 'Copy brief')
+  expect(brief).toContain('To be confirmed')
+  expect(brief).not.toContain('WhatsApp ordering')
+  await button(p, 'Document').click()
+  await p.setViewportSize({ width: 1440, height: 1900 })
+  await shot(p, 'document')
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await button(p, 'Edit Online ordering').press('Enter')
+  const input = p.getByLabel('Scope wording')
+  await input.fill('Online  ordering')
+  await input.press('Enter')
+  await expect(p.getByRole('status')).toContainText('Evidence retained')
+  await button(p, 'Edit Online ordering').click()
+  await input.fill('Online ordering with delivery')
+  await button(p, 'Tree').click()
+  await expect(input).toHaveValue('Online ordering with delivery')
+  await button(p, 'Save').click()
+  await expect(p.locator('.notice')).toContainText('Proposal saved')
+  await expect(p.locator('.map .picked .label')).toHaveText('Online ordering with delivery')
+  await expect(p.locator('.count')).toHaveText('6 decisions open')
+  await shot(p, 'edited')
+  const copy = await read(p, 'Copy brief')
+  expect(copy).toContain('To be confirmed · Proposed feature · Online ordering with delivery')
+  await p.locator('.line[aria-current=true]').click()
+  await p.getByText(/Earlier evidence/).click()
+  await expect(p.locator('blockquote')).toHaveText('online ordering')
+  await shot(p, 'evidence')
+  await button(p, 'Document').click()
+  await p.locator('.line', { hasText: 'Catalogue' }).first().click()
+  await expect(p.locator('blockquote')).toHaveText('product catalogue')
+  await button(p, 'Close inspector').click()
+  await button(p, '＋ Add item').click()
+  await input.fill('Printed menu')
+  await input.press('Enter')
+  await expect(p.locator('.line', { hasText: 'Printed menu' })).toBeVisible()
+  await button(p, 'Checklist').click()
+  expect(await read(p, 'Copy checklist')).toBe('- [ ] Catalogue')
+  await button(p, 'Tree').click()
+  await expect(p.locator('.picked .label')).toHaveText('Printed menu')
+})
+test('narrow editor and clipboard denial', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('Denied')) },
+    }),
+  )
+  await button(p, 'Willow Bakery').click()
+  await button(p, 'Document').press('Enter')
+  await button(p, 'Copy brief').click()
+  await expect(button(p, 'Copy brief')).toHaveText('Clipboard blocked')
+  await button(p, 'Edit Catalogue').click()
+  await p.getByLabel('Scope wording').fill('Seasonal catalogue')
+  await button(p, 'Save').press('Enter')
+  await expect(p.locator('.line[aria-current=true]')).toContainText('Seasonal catalogue')
+  await expect(button(p, 'Checklist')).toHaveCount(0)
+  await button(p, 'Tree').click()
+  await expect(p.locator('.picked')).toHaveCount(1)
+  expect(await p.evaluate(() => document.body.scrollWidth)).toBe(390)
+})
+test('live analysis to edit to copy', async ({ page: p }) => {
+  test.skip(process.env.LIVE_BRIEF !== '1')
+  test.setTimeout(65000)
+  const start = Date.now()
+  await p.getByLabel('Project name').fill('Studio North')
+  await p
+    .getByLabel('Client request')
+    .fill(
+      "We need a modern portal for our studio where clients can view projects and download files. We'll provide the project photos.",
+    )
+  const response = p.waitForResponse('**/analyse/verified', { timeout: 55000 })
+  await button(p, 'Build scope tree').click()
+  const r = await response
+  const data = await r.json()
+  console.log(
+    r.status(),
+    Date.now() - start,
+    data.extraction?.usage,
+    data.verification,
+    data.workspace?.nodes.map((n) => [n.label, n.requirement?.classification]),
+    data.detail,
+  )
+  expect(r.status()).toBe(200)
+  await button(p, 'Document').click()
+  await button(p, 'Edit Portal').click()
+  await p.getByLabel('Scope wording').fill('Portal with activity reports')
+  await button(p, 'Save').click()
+  await expect(p.locator('.notice')).toContainText('Proposal saved')
+  const copied = await read(p, 'Copy brief')
+  expect(copied).toContain('To be confirmed · Proposed deliverable · Portal with activity reports')
+  expect(copied).not.toContain('Confirmed deliverables')
+  await button(p, 'Tree').click()
+  await expect(p.locator('.picked .label')).toHaveText('Portal with activity reports')
+  await shot(p, 'live')
+})
+test('reveal collapsed work and preserve a rejected draft', async ({ page: p }) => {
+  await button(p, 'Willow Bakery').click()
+  await button(p, 'Collapse Online ordering').click()
+  await expect(p.getByLabel('Payment method, Missing')).toHaveCount(0)
+  await p.locator('.line', { hasText: 'Payment method' }).click()
+  await expect(p.getByLabel('Payment method, Missing')).toHaveAttribute('aria-pressed', 'true')
+  await button(p, 'Show in brief').click()
+  await expect(p.locator('.line[aria-current=true]')).toHaveText(/Payment method/)
+  await button(p, 'Edit Payment method').click()
+  await p.getByLabel('Scope wording').fill('Card payments')
+  await p.route('**/scope/edit', (route) =>
+    route.fulfill({ status: 409, json: { detail: 'The brief has changed.' } }),
+  )
+  await button(p, 'Save').click()
+  await expect(p.getByRole('alert')).toHaveText('The brief has changed.')
+  await expect(p.getByLabel('Scope wording')).toHaveValue('Card payments')
+  await expect(p.getByLabel('Payment method, Missing')).toBeVisible()
+})

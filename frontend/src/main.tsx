@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { Brief, type Draft } from './BriefEditor'
+import { useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { ProjectState, Workspace, Ripple, TreeNode } from './domain.generated'
+import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
 import { Tree, Icon, Leaf } from './Tree'
 import { matchesEvidence } from './evidence'
@@ -59,16 +60,15 @@ function Wordmark() {
     </span>
   )
 }
-function Mark({ node }: { node: TreeNode }) {
-  return (
-    <svg aria-hidden="true" width="21" height="21" viewBox="-12 -12 24 24">
-      <Leaf node={node} />
-    </svg>
-  )
-}
-
 function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => void }) {
-  const { workspace: view, state } = data
+  const [head, setHead] = useState(data)
+  const { workspace: view, state } = head
+  const [full, setFull] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const lock = useRef(false)
+  const [reveal, setReveal] = useState(0)
   const req = state.revisions.at(-1)!.snapshot.sources[0]?.text
   const [selected, select] = useState<string | null>(null)
   const [panel, setPanel] = useState(window.innerWidth > 750)
@@ -81,7 +81,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
   const current = selected ? index.get(selected) : null
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
-  const decisionIds = new Set(view.decisions.flatMap((d) => d.requirement_ids))
+
   const question = view.next_question
   const show = (id: string) => {
     select(id)
@@ -90,23 +90,87 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
     setErr('')
     setRipple(null)
   }
-  const list = (heading: string, items: TreeNode[]) =>
-    items.length > 0 && (
-      <section>
-        <h3>{heading}</h3>
-        {items.map((n) => (
-          <button
-            aria-current={selected === n.id}
-            className="line"
-            key={n.id}
-            onClick={() => show(n.id)}
-          >
-            <Mark node={n} />
-            {n.label}
-          </button>
-        ))}
-      </section>
+  const switchView = (doc: boolean) => {
+    if (lock.current) return
+    setFull(doc)
+    setPanel(!doc && window.innerWidth > 750)
+    setEvidence(false)
+    setReveal((n) => n + 1)
+  }
+  const save = async () => {
+    if (!draft || lock.current) return
+    lock.current = true
+    setSaving(true)
+    try {
+      if (draft.version !== state.version) throw Error('Reopen this edit on the current revision.')
+      const next = await get<Result & { changed_id: string; effect: string }>('/scope/edit', {
+        state,
+        ...draft,
+      })
+      if (
+        next.state.version !== draft.version + 1 ||
+        next.state.project.id !== state.project.id ||
+        next.workspace.version !== next.state.version ||
+        !indexTree(next.workspace).has(next.changed_id)
+      )
+        throw Error('Unexpected revision. Edit was not applied.')
+      setHead({ state: next.state, workspace: next.workspace })
+      setRipple(null)
+      select(next.changed_id)
+      setReveal((n) => n + 1)
+      setEvidence(false)
+      setPanel(!full)
+      setDraft(null)
+      setNotice(
+        next.effect === 'Editorial'
+          ? 'Formatting updated · Evidence retained'
+          : 'Proposal saved · To be confirmed by the client',
+      )
+    } catch (e) {
+      setNotice(message(e))
+    } finally {
+      lock.current = false
+      setSaving(false)
+    }
+  }
+  const brief = (
+    <Brief
+      view={view}
+      selected={selected}
+      show={(id) => {
+        show(id)
+        setReveal((n) => n + 1)
+      }}
+      draft={draft}
+      change={(d) => {
+        setNotice('')
+        setDraft(d)
+      }}
+      save={save}
+      saving={saving}
+      notice={notice}
+      full={full}
+    />
+  )
+  const tabs = (
+    <div className="modes">
+      <button aria-pressed={!full} onClick={() => switchView(false)}>
+        Tree
+      </button>
+      <button aria-pressed={full} onClick={() => switchView(true)}>
+        Document
+      </button>
+    </div>
+  )
+  const earlier = state.revisions
+    .slice(0, -1)
+    .reverse()
+    .find((v) =>
+      v.snapshot.requirements.some(
+        (r) => r.id === selected && r.claim !== current?.requirement?.claim && r.evidence.length,
+      ),
     )
+  const previous = earlier?.snapshot.requirements.find((r) => r.id === selected)
   const nodes = (ids: string[]) => ids.map((i) => index.get(i)!)
   const resize = (v: number) => setWidth(Math.max(23, Math.min(49, v)))
   return (
@@ -122,12 +186,18 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
         {demo && <span className="demo">Synthetic demo</span>}
-        <button onClick={back} className="new">
+        <button disabled={saving} onClick={back} className="new">
           <Icon name="back" />
           Request
         </button>
       </header>
-      <div className="left">
+      <div className={full ? 'left reading' : 'left'}>
+        {full && (
+          <div className="toolbar">
+            {tabs}
+            {selected && <button onClick={() => show(selected)}>Evidence</button>}
+          </div>
+        )}
         <details className="request">
           <summary>
             <Icon name="down" />
@@ -140,35 +210,43 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
             Partial analysis · Review the full original request before relying on this tree.
           </div>
         )}
-        <Tree
-          view={view}
-          selected={selected}
-          onSelect={show}
-          impacts={impact ? [...impact.direct, ...impact.indirect].map((e) => e.id) : []}
-          panel={panel}
-          togglePanel={() => setPanel(!panel)}
-        />
-        <div className="next">
-          <b>Next question</b>
-          <span>
-            {question?.text ??
-              (view.partial
-                ? 'Review the original request first.'
-                : 'No client questions are ready.')}
-          </span>
-          {question && <Copy text={question.text} />}
-        </div>
-        <div className="reply">
-          <input
-            aria-label="Client reply"
-            disabled
-            placeholder="Client replies · Coming in CP-08"
-          />
-          <button disabled>
-            <Icon name="send" />
-            Review reply
-          </button>
-        </div>
+        {full ? (
+          <div className="paper">{brief}</div>
+        ) : (
+          <>
+            <Tree
+              tabs={tabs}
+              reveal={reveal}
+              view={view}
+              selected={selected}
+              onSelect={show}
+              impacts={impact ? [...impact.direct, ...impact.indirect].map((e) => e.id) : []}
+              panel={panel}
+              togglePanel={() => setPanel(!panel)}
+            />
+            <div className="next">
+              <b>Next question</b>
+              <span>
+                {question?.text ??
+                  (view.partial
+                    ? 'Review the original request first.'
+                    : 'No client questions are ready.')}
+              </span>
+              {question && <Copy text={question.text} />}
+            </div>
+            <div className="reply">
+              <input
+                aria-label="Client reply"
+                disabled
+                placeholder="Client replies · Coming in CP-08"
+              />
+              <button disabled>
+                <Icon name="send" />
+                Review reply
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {panel && (
         <aside aria-label="Project inspector">
@@ -193,12 +271,12 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
             }}
           />
           <div className="inspector-head">
-            <h2>Project brief</h2>
+            <h2>{full ? 'Evidence' : 'Project brief'}</h2>
             <button aria-label="Close inspector" onClick={() => setPanel(false)}>
               <Icon name="panel" />
             </button>
           </div>
-          <div className="tabs">
+          <div className="tabs" hidden={full}>
             <button aria-pressed={!evidence} onClick={() => setEvidence(false)}>
               Brief
             </button>
@@ -208,65 +286,16 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
           </div>
           <div className="scroll" key={String(evidence) + selected}>
             {!evidence ? (
-              <>
-                {list('Confirmed deliverables', nodes(view.deliverables.map((r) => r.id)))}
-                {list(
-                  'Other confirmed requirements',
-                  view.nodes.filter(
-                    (n) =>
-                      n.available &&
-                      n.requirement?.classification === 'Confirmed' &&
-                      !['deliverable', 'exclusion'].includes(n.requirement.category),
-                  ),
-                )}
-                {list('Explicit exclusions', nodes(view.exclusions.map((r) => r.id)))}
-                {view.decisions.length > 0 && (
-                  <section className="decisions">
-                    <h3>Open decisions ({view.open_decisions})</h3>
-                    {view.decisions.map((d, i) => {
-                      const n = index.get(d.requirement_ids[0])!
-                      const id = selected && d.requirement_ids.includes(selected) ? selected : n.id
-                      return (
-                        <button
-                          key={i}
-                          className="line"
-                          title={d.text}
-                          aria-current={id === selected}
-                          onClick={() => show(id)}
-                        >
-                          <Mark node={n} />
-                          {view.decisions.filter((other) => other.requirement_ids[0] === n.id)
-                            .length > 1
-                            ? d.text
-                            : n.label}
-                        </button>
-                      )
-                    })}
-                  </section>
-                )}
-                {list(
-                  'Needs review',
-                  view.nodes.filter(
-                    (n) =>
-                      n.available &&
-                      n.requirement &&
-                      !decisionIds.has(n.id) &&
-                      n.requirement.classification !== 'Confirmed',
-                  ),
-                )}
-                {!view.nodes.some((n) => n.requirement) && <p>No requirements extracted.</p>}
-                <section>
-                  <h3>Source evidence</h3>
-                  <p>Select a leaf to inspect its exact source and relationships.</p>
-                </section>
-              </>
+              brief
             ) : !current ? (
               <p>Select a leaf in the tree to see its evidence.</p>
             ) : (
               <>
                 <section>
                   <div className="status">
-                    <Mark node={current} />
+                    <svg aria-hidden="true" width="21" height="21" viewBox="-12 -12 24 24">
+                      <Leaf node={current} />
+                    </svg>
                     {status(current)}
                     {current.requirement?.lifecycle === 'Proposed' ? ' · Proposed' : ''}
                   </div>
@@ -280,6 +309,17 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                       {current.requirement.category} · {current.requirement.classification} ·{' '}
                       {current.requirement.origin} · {current.requirement.review}
                     </p>
+                  )}
+                  {current.requirement && current.available && (
+                    <button
+                      className="jump"
+                      onClick={() => {
+                        if (full) setPanel(false)
+                        else setEvidence(false)
+                      }}
+                    >
+                      Show in brief
+                    </button>
                   )}
                   {current.option && (
                     <p>
@@ -305,6 +345,23 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                   ) : (
                     <p>No supporting quotation recorded.</p>
                   )}
+                </section>
+                <section>
+                  {previous && (
+                    <details className="history">
+                      <summary>Earlier evidence · Revision {earlier?.version}</summary>
+                      <p>{previous.claim}</p>
+                      {previous.evidence.map((e, i) => (
+                        <blockquote key={i}>{e.quote}</blockquote>
+                      ))}
+                    </details>
+                  )}
+                  {state.revisions.at(-1)!.snapshot.sources.map((source) => (
+                    <details className="history" key={source.id}>
+                      <summary>Full message · {source.origin}</summary>
+                      <p>{source.text}</p>
+                    </details>
+                  ))}
                 </section>
                 <section>
                   <h3>Relationships</h3>

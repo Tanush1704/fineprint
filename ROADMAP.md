@@ -35,3 +35,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-05.1 corrective checkpoint
 
 [Compound requests and tree organisation](docs/CP-05.1-VERIFICATION.md) address the CP-05 review before editing begins. Track broader language coverage and independently labelled admission rates in CP-11. CP-06 awaits approval.
+
+## CP-06 verification
+
+[Living brief verification](docs/CP-06-VERIFICATION.md) covers inline edits, revision safety, evidence, checklist, clipboard and layout. CP-07 awaits approval. Proposed next work is explicit on-demand expansion for a selected decision, validation against the same revision and a comparison of proposed options and known consequences. Keep unselected alternatives outside current scope.

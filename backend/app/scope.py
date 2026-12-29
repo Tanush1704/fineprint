@@ -355,6 +355,8 @@ def prompt_for(r):
     # Only ask about an existing decision. Never turn an unverified AI assertion
     # or an implementation guess into a new client commitment.
     label = " ".join(r.claim.split()).rstrip(".?")
+    if r.origin == "Freelancer" and r.lifecycle == "Proposed":
+        return f"Could you confirm the proposed {r.category} “{label}”?"
     if r.classification == "Conflict":
         if r.category in {"deadline", "contradiction"} and all(
             "launch" in e.quote.lower() for e in r.evidence
@@ -446,8 +448,14 @@ def rank(graph, removed=None):
             or re.sub(r"^(?:a|an|the) ", "", subject(r.claim)) in exclusions
         ):
             continue
-        choices = [(q.id, q.text) for q in by_req[rid]]
-        if not by_req[rid]:
+        # A saved question for older wording cannot describe a replacement.
+        saved = (
+            []
+            if r.origin == "Freelancer" and r.lifecycle == "Proposed"
+            else by_req[rid]
+        )
+        choices = [(q.id, q.text) for q in saved]
+        if not saved:
             generated = "ask:" + rid
             while generated in used_ids:
                 generated += "_"

@@ -20,3 +20,7 @@ The CSS palette uses paper #F8F6EE, forest #31543C and darker amber for contrast
 ## CP-05.1 refinement
 
 A tapered trunk narrows from 5.6 to 2 SVG units. Side branches thin with depth. Leaves have pointed tips and curved shoulders. Labels use regular 14px Arial measured with matching canvas metrics and a wider desktop allowance. Project areas group related leaves where supported. Hollow headings express structure only. The inspector retains the full claim and source quotation. The header and Open decisions section use the same distinct decision set. Needs review is separate.
+
+## CP-06 editorial workspace
+
+Tree and Document share an inline editor and one selected requirement. A pencil opens the wording field. Enter saves and Escape cancels. Selecting an item reveals evidence and expands its tree path. Show in brief returns to the matching row. Document uses a centred reading column, serif headings and subtle rules. Its evidence panel is dismissible. On phones close the sheet to see the full canvas. The checklist is a disclosure. Pending sections carry a visible To be confirmed label and copied rows repeat it individually.

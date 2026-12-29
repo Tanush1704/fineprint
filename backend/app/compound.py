@@ -170,6 +170,7 @@ def parse(source):
                     sentence,
                     (
                         expanded.replace("we will", "client will"),
+                        expanded.replace(" the ", " ", 1),
                         owner[2] + " " + owner[3],
                         owner[2] + " " + owner[3].removeprefix("the "),
                     ),

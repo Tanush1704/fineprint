@@ -632,3 +632,196 @@ section p {
   stroke-dasharray: 3 2;
   stroke: var(--ink);
 }
+
+.modes,
+.actions,
+.entry,
+.editor div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.modes {
+  margin-right: auto;
+}
+.modes button {
+  padding: 8px 13px;
+}
+.modes [aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.actions {
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.actions button,
+.copy-action {
+  padding: 8px;
+  font-weight: 600;
+}
+.actions button:first-child,
+.checklist .copy-action {
+  background: #e9ede3;
+}
+.entry .line {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.entry .line > span:first-child {
+  color: var(--green);
+}
+.entry .line small {
+  color: #89530c;
+}
+.entry .line[aria-current='true'] {
+  border-left: 2px solid var(--green);
+  padding-left: 7px;
+}
+.pencil {
+  color: var(--muted);
+}
+.entry:hover .pencil {
+  color: var(--green);
+  background: #e7ebe2;
+}
+.brief {
+  overflow-wrap: anywhere;
+}
+.brief section {
+  padding: 18px 0;
+}
+.brief section > small {
+  display: block;
+  color: #845113;
+  margin: -4px 0 8px;
+}
+.brief ol {
+  padding-left: 22px;
+  line-height: 1.55;
+}
+.brief li {
+  padding: 4px 0;
+}
+.brief .checklist {
+  border-top: 2px solid var(--green);
+  margin-top: 20px;
+}
+.checklist div {
+  padding: 12px 0;
+}
+.editor {
+  margin: 15px 0;
+  border-left: 2px solid var(--green);
+  padding-left: 12px;
+}
+.editor input,
+.editor select {
+  width: 100%;
+  margin: 4px 0;
+  padding: 11px 8px;
+  background: var(--light);
+  border: 1px solid #bdc8b7;
+  border-radius: 5px;
+}
+.editor button {
+  padding: 8px 14px;
+}
+.editor p,
+.notice {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.notice {
+  color: var(--green);
+}
+.history {
+  margin: 7px 0;
+}
+.history summary {
+  color: var(--green);
+  padding: 6px 0;
+}
+.history summary:before {
+  content: '+';
+}
+.history[open] summary:before {
+  content: '−';
+}
+.history p {
+  white-space: pre-wrap;
+}
+.paper {
+  overflow: auto;
+  flex: 1;
+  padding: 44px 6vw;
+}
+.paper .brief {
+  max-width: 760px;
+  margin: 0 auto 80px;
+  font-size: 16px;
+}
+.paper h1 {
+  margin: 12px 0 18px;
+}
+.paper h3 {
+  font: normal 24px Georgia;
+  color: var(--green);
+}
+.paper section {
+  padding: 23px 0;
+}
+.paper .actions {
+  margin-bottom: 16px;
+}
+.paper .entry {
+  padding: 3px 0;
+}
+@media (max-width: 750px) {
+  .toolbar {
+    gap: 3px;
+    flex-wrap: wrap;
+    padding: 6px;
+  }
+  .toolbar button {
+    padding: 7px 5px;
+  }
+  .modes {
+    gap: 1px;
+  }
+  .toolbar label {
+    gap: 4px;
+  }
+  .paper {
+    padding: 26px 20px;
+  }
+  .paper h1 {
+    font-size: 32px;
+  }
+  .editor input,
+  .editor select {
+    font-size: 16px;
+  }
+}
+.overview {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.paper .overview {
+  font-size: 16px;
+}
+.tabs[hidden] {
+  display: none;
+}
+.jump {
+  margin-top: 10px;
+  padding-left: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.intro {
+  font: 20px/1.45 Georgia;
+  color: var(--ink);
+}

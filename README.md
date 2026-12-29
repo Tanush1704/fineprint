@@ -91,3 +91,9 @@ With both servers up and Google Chrome installed, run `npm --prefix frontend run
 ## CP-05.1 corrective verification
 
 Local browser checks write under frontend/test-results. With both servers running and verified free quota, run one representative case using `CORRECTION_CASE=school npm --prefix frontend run e2e -- --grep "live correction school"`. The other synthetic case is clinic. The client regression reads REVIEW_REQUEST privately from the environment and requires CORRECTION_CASE=client. Keep client text and captures out of Git. [Results and known limits](docs/CP-05.1-VERIFICATION.md).
+
+## CP-06 editable brief
+
+Open a synthetic example or analyse a request. Use Document to read and edit the full brief. The same pencil controls appear in the Tree inspector. Enter saves an item, Escape cancels. Open Checklist to copy confirmed deliverables separately. Copy questions takes all prioritised questions and Copy client message takes up to three. Clipboard access requires browser permission. Copy your work before leaving the project or refreshing.
+
+Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers up for offline browser checks. With a free-only provider configuration and available quota, `LIVE_BRIEF=1 npm --prefix frontend run e2e -- --grep "live analysis to edit"` submits one synthetic portal request. [Verification and browser captures](docs/CP-06-VERIFICATION.md).

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from .analysis import Analysis, AnalysisInput, Failure, analyse, decode
 from .domain import ProjectState, Text
+from .edit import Edit, Stale, Updated, revise
 from .on_record import Verified, verify
 from .providers import configured
 from .scope import Ripple, ripple
@@ -125,4 +126,21 @@ async def scope_ripple(request: Request, response: Response) -> Ripple:
     except (ValueError, RecursionError):
         raise HTTPException(
             422, "Check the project revision and requirement."
+        ) from None
+
+
+@app.post("/scope/edit")
+async def edit_brief(request: Request, response: Response) -> Updated:
+    response.headers["Cache-Control"] = "no-store"
+    body = await read_body(request, 1024 * 1024)
+    try:
+        decode(body.decode("utf-8"))
+        edit = Edit.model_validate_json(body)
+        return revise(edit)
+    except Stale:
+        raise HTTPException(409, "The brief has changed. Reopen this edit.") from None
+    except (ValueError, RecursionError):
+        raise HTTPException(
+            422,
+            "Check the selected item and enter a changed, nonblank line of up to 500 characters.",
         ) from None

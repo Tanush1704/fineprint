@@ -41,3 +41,9 @@ One project root connects the requirements, decisions and known alternatives. A 
 Scope Ripple explains affected work by relationship, separates direct and indirect effects, and identifies unaffected work and questions that could disappear. Show affected confirmations for reconsideration without silently changing them. Distinguish unopened alternatives from explored ones.
 
 Present the highest-impact eligible question, an ordered list and a copyable message containing up to three questions. Allow reordering. Keep dependent details out until their prerequisites are resolved. Use existing decisions and evidence, preserve conflicting statements and avoid reopening exclusions. Never require the client to complete a sequential form.
+
+## CP-06 living brief
+
+Use Tree for contextual edits or Document for the full reading view. The brief groups active confirmed work by purpose and marks pending items To be confirmed. The overview summarises up to three confirmed deliverables or capabilities. Edit a row with its pencil, or add a typed proposal. Formatting can preserve proof. New wording remains a freelancer proposal until fresh client evidence exists. Earlier quotations remain available through Evidence.
+
+The checklist contains confirmed active deliverables only. Empty boxes in plain-text copies are for the recipient's use. Fineprint does not track completion. Copy the full brief, checklist, ranked questions or a short client message. Nothing is sent automatically.

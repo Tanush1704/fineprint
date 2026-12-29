@@ -67,6 +67,8 @@ const ctx = document.createElement('canvas').getContext('2d')!
 ctx.font = '400 14px Arial'
 const measure = (s: string) => ctx.measureText(s).width
 type Props = {
+  tabs: React.ReactNode
+  reveal: number
   view: Workspace
   selected: string | null
   onSelect: (id: string) => void
@@ -74,7 +76,16 @@ type Props = {
   panel: boolean
   togglePanel: () => void
 }
-export function Tree({ view, selected, onSelect, impacts, panel, togglePanel }: Props) {
+export function Tree({
+  tabs,
+  reveal,
+  view,
+  selected,
+  onSelect,
+  impacts,
+  panel,
+  togglePanel,
+}: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 900, h: 550 })
   const [alternatives, setAlternatives] = useState(false)
@@ -115,6 +126,26 @@ export function Tree({ view, selected, onSelect, impacts, panel, togglePanel }: 
     k,
   })
   const cam = camera ?? home(Math.max(0.77, fit))
+  const revealed = useRef(-1)
+  useLayoutEffect(() => {
+    if (!selected || !reveal || revealed.current === reveal) return
+    const p = scene.nodes.find((n) => n.node.id === selected)
+    if (!p) {
+      const next = new Set(fold)
+      let ancestor = index.get(selected)?.parent_id
+      while (ancestor) {
+        next.delete(ancestor)
+        if (index.get(ancestor)?.option) setAlternatives(true)
+        ancestor = index.get(ancestor)?.parent_id
+      }
+      if (next.size !== fold.size) setFold(next)
+      return
+    }
+    revealed.current = reveal
+    if (fit < 0.77)
+      setCamera({ k: 1, x: size.w / 2 - p.x - (p.side * p.w) / 2, y: size.h / 2 - p.y })
+    else setCamera(null)
+  }, [selected, reveal, scene, index, fold, fit, size])
   const zoom = (factor: number, x = size.w / 2, y = size.h / 2) => {
     const k = limit(cam.k * factor)
     setCamera({ x: x - ((x - cam.x) * k) / cam.k, y: y - ((y - cam.y) * k) / cam.k, k })
@@ -153,10 +184,7 @@ export function Tree({ view, selected, onSelect, impacts, panel, togglePanel }: 
   return (
     <>
       <div className="toolbar">
-        <span className="tree-tab">
-          <Icon name="tree" />
-          Tree
-        </span>
+        {tabs}
         <label>
           <input
             type="checkbox"

@@ -69,7 +69,7 @@ for (const [name, request, ...labels] of cases) {
       w.open_decisions,
     )
     const dest =
-      name === 'client' ? '/private/tmp/fineprint-client' : '../docs/screenshots/cp051-' + name
+      name === 'client' ? '/private/tmp/fineprint-cp06-client' : 'test-results/screenshots/regression-' + name
     await expect(page.locator('.map')).toBeVisible()
     await page.mouse.move(1, 1)
     await page.screenshot({ path: dest + '.png' })

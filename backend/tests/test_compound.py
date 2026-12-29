@@ -206,3 +206,21 @@ def test_same_trigger_deduplicates_outside_compound_grammar():
 def test_empty_extraction_stays_empty():
     report = run(REQUEST, [])
     assert not report.state.revisions[0].snapshot.requirements
+
+
+@pytest.mark.parametrize(
+    "claim,expected",
+    [
+        ("We will provide staff photos", "Confirmed"),
+        ("Freelancer will provide staff photos", "Unclear"),
+        ("We will provide all staff photos", "Unclear"),
+    ],
+)
+def test_ownership_article_preserves_source(claim, expected):
+    quote = "We will provide the staff photos."
+    report = run(REQUEST + " " + quote, [finding("responsibility", claim, quote)])
+    req = report.state.revisions[-1].snapshot.requirements[0]
+    assert req.classification == expected
+    assert req.evidence[0].quote == quote
+    if expected == "Confirmed":
+        assert req.claim == "we will provide the staff photos"

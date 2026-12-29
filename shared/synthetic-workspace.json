@@ -1,0 +1,368 @@
+{
+  "workspace": {
+    "project": {
+      "id": "p1",
+      "title": "Synthetic test data · Café"
+    },
+    "version": 1,
+    "root_id": "p1",
+    "nodes": [
+      {
+        "id": "p1",
+        "parent_id": null,
+        "child_ids": [
+          "site",
+          "date"
+        ],
+        "kind": "Project",
+        "label": "Synthetic test data · Café",
+        "requirement": null,
+        "option": null,
+        "expansion": "Expanded",
+        "available": true
+      },
+      {
+        "id": "site",
+        "parent_id": "p1",
+        "child_ids": [
+          "style",
+          "orders"
+        ],
+        "kind": "Requirement",
+        "label": "Café वेबसाइट",
+        "requirement": {
+          "id": "site",
+          "category": "deliverable",
+          "claim": "Café वेबसाइट",
+          "classification": "Confirmed",
+          "lifecycle": "Active",
+          "origin": "Client",
+          "review": "Approved",
+          "evidence": [
+            {
+              "source_id": "s1",
+              "start": 2,
+              "end": 14,
+              "quote": "Café वेबसाइट"
+            }
+          ],
+          "parent_id": null
+        },
+        "option": null,
+        "expansion": "Expanded",
+        "available": true
+      },
+      {
+        "id": "style",
+        "parent_id": "site",
+        "child_ids": [
+          "a",
+          "b"
+        ],
+        "kind": "Requirement",
+        "label": "Modern",
+        "requirement": {
+          "id": "style",
+          "category": "design",
+          "claim": "Modern",
+          "classification": "Unclear",
+          "lifecycle": "Active",
+          "origin": "Client",
+          "review": "Pending",
+          "evidence": [
+            {
+              "source_id": "s1",
+              "start": 16,
+              "end": 22,
+              "quote": "Modern"
+            }
+          ],
+          "parent_id": "site"
+        },
+        "option": null,
+        "expansion": "Expanded",
+        "available": true
+      },
+      {
+        "id": "date",
+        "parent_id": "p1",
+        "child_ids": [],
+        "kind": "Requirement",
+        "label": "Launch date",
+        "requirement": {
+          "id": "date",
+          "category": "deadline",
+          "claim": "Launch date",
+          "classification": "Missing",
+          "lifecycle": "Active",
+          "origin": "Freelancer",
+          "review": "Pending",
+          "evidence": [],
+          "parent_id": null
+        },
+        "option": null,
+        "expansion": "Leaf",
+        "available": true
+      },
+      {
+        "id": "orders",
+        "parent_id": "site",
+        "child_ids": [],
+        "kind": "Requirement",
+        "label": "Ordering",
+        "requirement": {
+          "id": "orders",
+          "category": "feature",
+          "claim": "Ordering",
+          "classification": "Conflict",
+          "lifecycle": "Active",
+          "origin": "Client",
+          "review": "Pending",
+          "evidence": [
+            {
+              "source_id": "s1",
+              "start": 24,
+              "end": 30,
+              "quote": "Orders"
+            },
+            {
+              "source_id": "s2",
+              "start": 0,
+              "end": 9,
+              "quote": "No orders"
+            }
+          ],
+          "parent_id": "site"
+        },
+        "option": null,
+        "expansion": "Leaf",
+        "available": true
+      },
+      {
+        "id": "a",
+        "parent_id": "style",
+        "child_ids": [],
+        "kind": "Alternative",
+        "label": "Typography",
+        "requirement": null,
+        "option": {
+          "id": "a",
+          "group_id": "g",
+          "label": "Typography",
+          "impact": "Revise type scale",
+          "origin": "AI",
+          "lifecycle": "Proposed",
+          "member_ids": []
+        },
+        "expansion": "Unexpanded",
+        "available": true
+      },
+      {
+        "id": "b",
+        "parent_id": "style",
+        "child_ids": [],
+        "kind": "Alternative",
+        "label": "Motion",
+        "requirement": null,
+        "option": {
+          "id": "b",
+          "group_id": "g",
+          "label": "Motion",
+          "impact": "Design transitions",
+          "origin": "AI",
+          "lifecycle": "Proposed",
+          "member_ids": []
+        },
+        "expansion": "Unexpanded",
+        "available": true
+      }
+    ],
+    "groups": [
+      {
+        "id": "g",
+        "requirement_id": "style",
+        "mode": "Exclusive"
+      }
+    ],
+    "links": [
+      {
+        "source": "site",
+        "target": "style",
+        "relation": "Hierarchy",
+        "option_id": null
+      },
+      {
+        "source": "site",
+        "target": "orders",
+        "relation": "Hierarchy",
+        "option_id": null
+      },
+      {
+        "source": "site",
+        "target": "date",
+        "relation": "Prerequisite",
+        "option_id": null
+      }
+    ],
+    "open_decisions": 3,
+    "next_question": {
+      "id": "ask:date",
+      "text": "When should the project launch?",
+      "motivating_ids": [
+        "date"
+      ],
+      "downstream_ids": [],
+      "dependent_decisions": 0,
+      "choices": [],
+      "scope": 1,
+      "dependency": 0,
+      "deadline": 2,
+      "rework": 1,
+      "score": 8,
+      "reason": "Clarifies Launch date."
+    },
+    "questions": [
+      {
+        "id": "ask:date",
+        "text": "When should the project launch?",
+        "motivating_ids": [
+          "date"
+        ],
+        "downstream_ids": [],
+        "dependent_decisions": 0,
+        "choices": [],
+        "scope": 1,
+        "dependency": 0,
+        "deadline": 2,
+        "rework": 1,
+        "score": 8,
+        "reason": "Clarifies Launch date."
+      },
+      {
+        "id": "ask:orders",
+        "text": "Which should we follow, “Orders” or “No orders”?",
+        "motivating_ids": [
+          "orders"
+        ],
+        "downstream_ids": [],
+        "dependent_decisions": 0,
+        "choices": [],
+        "scope": 2,
+        "dependency": 0,
+        "deadline": 0,
+        "rework": 2,
+        "score": 8,
+        "reason": "Clarifies Ordering."
+      },
+      {
+        "id": "q",
+        "text": "What should feel modern?",
+        "motivating_ids": [
+          "style"
+        ],
+        "downstream_ids": [],
+        "dependent_decisions": 0,
+        "choices": [
+          {
+            "option_id": "a",
+            "description": "Revise type scale",
+            "relevant_ids": [],
+            "pruned_ids": []
+          },
+          {
+            "option_id": "b",
+            "description": "Design transitions",
+            "relevant_ids": [],
+            "pruned_ids": []
+          }
+        ],
+        "scope": 1,
+        "dependency": 0,
+        "deadline": 0,
+        "rework": 1,
+        "score": 4,
+        "reason": "Clarifies Modern."
+      }
+    ],
+    "message": "Could you clarify the following?\n1. When should the project launch?\n2. Which should we follow, “Orders” or “No orders”?\n3. What should feel modern?",
+    "deliverables": [
+      {
+        "id": "site",
+        "category": "deliverable",
+        "claim": "Café वेबसाइट",
+        "classification": "Confirmed",
+        "lifecycle": "Active",
+        "origin": "Client",
+        "review": "Approved",
+        "evidence": [
+          {
+            "source_id": "s1",
+            "start": 2,
+            "end": 14,
+            "quote": "Café वेबसाइट"
+          }
+        ],
+        "parent_id": null
+      }
+    ],
+    "exclusions": [],
+    "partial": false
+  },
+  "ripple": {
+    "changed_id": "site",
+    "direct": [
+      {
+        "id": "style",
+        "distance": 1,
+        "certainty": "Possible",
+        "via": [
+          {
+            "source": "site",
+            "target": "style",
+            "relation": "Hierarchy",
+            "option_id": null
+          }
+        ]
+      },
+      {
+        "id": "orders",
+        "distance": 1,
+        "certainty": "Possible",
+        "via": [
+          {
+            "source": "site",
+            "target": "orders",
+            "relation": "Hierarchy",
+            "option_id": null
+          }
+        ]
+      },
+      {
+        "id": "date",
+        "distance": 1,
+        "certainty": "Dependency",
+        "via": [
+          {
+            "source": "site",
+            "target": "date",
+            "relation": "Prerequisite",
+            "option_id": null
+          }
+        ]
+      }
+    ],
+    "indirect": [],
+    "unaffected": [],
+    "reconsider": [
+      "style",
+      "orders",
+      "date"
+    ],
+    "irrelevant_questions": [
+      "ask:date",
+      "ask:orders",
+      "q"
+    ],
+    "reconsider_options": []
+  }
+}

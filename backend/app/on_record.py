@@ -32,6 +32,7 @@ from .domain import (
     Snapshot,
     SourceMessage,
 )
+from .scope import Workspace, workspace
 
 VERIFY = Path(__file__).with_name("verify_v1.txt").read_text()
 
@@ -76,6 +77,7 @@ class Verified(Strict):
     outcomes: list[Assessment]
     verification: Metrics
     state: ProjectState
+    workspace: Workspace
 
 
 def normalized(text):
@@ -453,4 +455,5 @@ async def verify(
         outcomes=outcomes,
         verification=metrics,
         state=state,
+        workspace=workspace(state),
     )

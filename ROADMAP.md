@@ -8,7 +8,7 @@ Run README checks and focused regression tests before integrating each branch. R
 | 01 | Implemented frozen v1 snapshots, independent classification and lifecycle, groups, proposals and revision events | Generated TS drift check, shared synthetic JSON and spans, cycles, exclusive selection, inactive evidence and stale approval tests |
 | 02 | Adapter returns typed initial analysis candidates without mutating state | Isolated tests for malformed data, timeout, quota, retries and disabled provider. [Live Groq verification](docs/CP-02-VERIFICATION.md) covered all 12 original cases across the v5 run and partial-input rechecks |
 | 03 | On Record gates confirmation on exact spans, meaning and review | [On Record evaluation](docs/CP-03-VERIFICATION.md) requires zero unsupported confirmations on labelled cases, measured valid holds, conflict checks, bounded Groq sample and regressions |
-| 04 | Dependencies and alternatives distinguish exclusive and compatible options. Questions prioritise downstream impact | Graph traversal, score, tie, reordering and no implied confirmation tests |
+| 04 | Verified-state projection, revision-safe local preferences, conditional branches, Scope Ripple and ranked clarification | Cross-language fixtures, traversal, shared paths, pruning, tie ordering, lazy options and evidence-preserving transitions |
 | 05 | Organic SVG tree lays out automatically and supports pan, zoom, fit and expansion | Playwright interaction, keyboard, collision and reference review |
 | 06 | Live editable brief, checklist, document, evidence and copy share one revision | Edit and copy with unresolved markers, selection sync and panel resizing |
 | 07 | Split View expands material choices only on demand | Verify no eager generation, conditional impacts, Other and inactive options |
@@ -23,3 +23,7 @@ Run README checks and focused regression tests before integrating each branch. R
 Two reviewers independently label 30 synthetic or consented requests and reconcile disagreements. Target ≥90% confirmed recall, ≥85% status accuracy, 100% exact quotes and zero unsupported confirmations. Use 15 replies and 10 edits, withholding every invalid case. Exercise timeout, 429 and malformed output with zero draft loss. Seek 3–5 discovery interviews and a paired manual comparison with five users, targeting at least four completions. Record counts, timing, clarification rounds, failures and limitations. Report unmet or untested targets honestly.
 
 Before submission, agree with the team which three substantial improvements remain for Round 3 under the current organiser rules. Preserve the three named Round 1 capabilities throughout.
+
+## Usability issue carried forward from CP-03
+
+The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 supported examples automatically and held four for review (66.7% automatic admission). Measure unnecessary reviews, clarification rounds and completion time with independent examples and target users in CP-11. Keep unresolved reviews distinct from genuinely unanswered client questions. Do not loosen evidence rules to improve the rate.

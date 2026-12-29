@@ -108,6 +108,9 @@ class Alternative(Record):
     origin: Origin
     lifecycle: Lifecycle
     member_ids: tuple[Text, ...]
+    # Sparse extensions keep older snapshots unchanged on round trip.
+    preferred: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    expanded: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
 
 
 class Question(Record):
@@ -224,18 +227,32 @@ class Snapshot(Record):
         for group in self.groups:
             require_subset([group.requirement_id], reqs)
         selected = set()
+        conditional = []
         for option in self.alternatives:
             require_subset([option.group_id], groups)
             require_subset(option.member_ids, reqs)
-            if option.lifecycle == "Active":
-                if option.origin != "Client":
-                    raise ValueError("Suggestions cannot select themselves")
+            owner = groups[option.group_id].requirement_id
+            conditional.extend((member, owner) for member in option.member_ids)
+            if option.preferred and option.lifecycle != "Proposed":
+                raise ValueError("A preference must remain proposed")
+            if option.lifecycle == "Active" and option.origin != "Client":
+                raise ValueError("Suggestions cannot select themselves")
+            if option.lifecycle == "Active" or option.preferred:
                 if (
                     groups[option.group_id].mode == "Exclusive"
                     and option.group_id in selected
                 ):
                     raise ValueError("Multiple exclusive selections")
                 selected.add(option.group_id)
+        if conditional:
+            # An option is visually attached to its owner. A membership must
+            # never make an ancestor a child of its own option.
+            acyclic(conditional + [(k, v) for k, v in parents.items() if v], reqs)
+            acyclic(
+                conditional
+                + [(d.requirement_id, d.prerequisite_id) for d in self.dependencies],
+                reqs,
+            )
         for question in self.questions:
             require_subset([question.group_id], groups)
         return self

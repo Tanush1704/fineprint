@@ -62,3 +62,20 @@ See [CP-02 live verification](docs/CP-02-VERIFICATION.md) for measured results a
 Use the same server configuration and JSON body as /analyse with POST /analyse/verified. Inspect state.revisions[0].snapshot.requirements for canonical scope, outcomes for decisions, extraction for original untrusted findings and verification for any additional model usage. Only confirmed active deliverables belong in a checklist. Check partial and extraction.withheld_from before presenting results. Keep the original response private because it contains the complete source.
 
 From the project root run `backend/.venv/bin/python backend/semantic_eval.py` for local synthetic classification checks. To send only fixed synthetic cases to Groq, verify free-only access and available quota first, then run `backend/.venv/bin/python -u backend/semantic_eval.py --live-free-groq`. The live check spaces three end-to-end requests and one two-candidate advisory probe by 61 seconds. No model output is substituted. See [verification notes](docs/CP-03-VERIFICATION.md).
+
+## CP-04 scope projection
+
+POST /analyse/verified also returns workspace. Read its nodes, links, groups, open_decisions, next_question, questions, message, deliverables and exclusions from the same project revision. [Synthetic output](shared/synthetic-workspace.json) illustrates the contract. Regenerate TypeScript with the contract command above after domain or projection changes.
+
+Within the backend, given a validated state and IDs from that project, use these pure functions.
+
+```python
+from app.scope import change_branch, ripple, workspace
+
+view = workspace(state)
+impact = ripple(state, requirement_id)
+updated = change_branch(state, view.version, option_id, "select")
+preview = workspace(updated)
+```
+
+Options support select, deactivate and reconsider. Requirements support deactivate and activate. Pass the latest state and the revision on which the action was based. Use workspace(state, order=(question_id,)) for a manual priority override. No HTTP mutation endpoint or persistence has been added. Run `(cd backend && .venv/bin/python -m pytest tests/test_scope.py -q)` for the deterministic scenarios. No keys needed.

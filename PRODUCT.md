@@ -33,3 +33,11 @@ Review the verified revision and its candidate audit together. The confirmed sco
 The inspector can show the raw claim and its basis, exact source spans, verification method, review reason and the resulting requirement ID. Exact duplicates can share one requirement. An ambiguous or invalid citation stays in the audit without entering the brief. Proposed interpretations and human edits require new client support. A model verdict cannot grant approval.
 
 Show a partial-analysis warning whenever text was withheld. Preserve the entire original request, allow review of the withheld portion, and never infer missing requirements from it. Partial analysis produces no confirmed scope. Review and conflict resolution controls are future work.
+
+## Scope Ripple and clarification
+
+One project root connects the requirements, decisions and known alternatives. A freelancer can explore and reconsider interpretations. A preferred interpretation remains a proposal and cannot prove client agreement. Only explicitly exclusive choices compete. Hiding a branch retains its evidence and history.
+
+Scope Ripple explains affected work by relationship, separates direct and indirect effects, and identifies unaffected work and questions that could disappear. Show affected confirmations for reconsideration without silently changing them. Distinguish unopened alternatives from explored ones.
+
+Present the highest-impact eligible question, an ordered list and a copyable message containing up to three questions. Allow reordering. Keep dependent details out until their prerequisites are resolved. Use existing decisions and evidence, preserve conflicting statements and avoid reopening exclusions. Never require the client to complete a sequential form.

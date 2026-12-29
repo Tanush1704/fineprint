@@ -223,6 +223,8 @@ def test_verified_endpoint(monkeypatch):
                 .snapshot.requirements[0]
             )
             assert req.claim == "website" and req.classification == "Confirmed"
+            assert body["workspace"]["deliverables"] == [req.model_dump(mode="json")]
+            assert body["workspace"]["version"] == body["state"]["version"]
             assert (
                 await client.post(
                     "/analyse/verified", json=data.model_dump() | {"claim": "fake"}

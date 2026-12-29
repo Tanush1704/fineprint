@@ -8,6 +8,8 @@ export interface Alternative {
   readonly origin: "Client" | "Freelancer" | "AI"
   readonly lifecycle: "Active" | "Inactive" | "Proposed"
   readonly member_ids: ReadonlyArray<string>
+  readonly preferred?: boolean
+  readonly expanded?: boolean
 }
 
 export interface DecisionGroup {
@@ -96,4 +98,78 @@ export interface ProjectState {
   readonly project: Project
   readonly version: number
   readonly revisions: ReadonlyArray<Revision>
+}
+
+export interface ChoiceImpact {
+  readonly option_id: string
+  readonly description: string
+  readonly relevant_ids: ReadonlyArray<string>
+  readonly pruned_ids: ReadonlyArray<string>
+}
+
+export interface Link {
+  readonly source: string
+  readonly target: string
+  readonly relation: "Prerequisite" | "Conditional" | "Hierarchy"
+  readonly option_id: string | null
+}
+
+export interface RankedQuestion {
+  readonly id: string
+  readonly text: string
+  readonly motivating_ids: ReadonlyArray<string>
+  readonly downstream_ids: ReadonlyArray<string>
+  readonly dependent_decisions: number
+  readonly choices: ReadonlyArray<ChoiceImpact>
+  readonly scope: number
+  readonly dependency: number
+  readonly deadline: number
+  readonly rework: number
+  readonly score: number
+  readonly reason: string
+}
+
+export interface TreeNode {
+  readonly id: string
+  readonly parent_id: string | null
+  readonly child_ids: ReadonlyArray<string>
+  readonly kind: "Project" | "Category" | "Requirement" | "Alternative"
+  readonly label: string
+  readonly requirement: Requirement | null
+  readonly option: Alternative | null
+  readonly expansion: "Leaf" | "Unexpanded" | "Expanded"
+  readonly available: boolean
+}
+
+export interface Workspace {
+  readonly project: Project
+  readonly version: number
+  readonly root_id: string
+  readonly nodes: ReadonlyArray<TreeNode>
+  readonly groups: ReadonlyArray<DecisionGroup>
+  readonly links: ReadonlyArray<Link>
+  readonly open_decisions: number
+  readonly next_question: RankedQuestion | null
+  readonly questions: ReadonlyArray<RankedQuestion>
+  readonly message: string
+  readonly deliverables: ReadonlyArray<Requirement>
+  readonly exclusions: ReadonlyArray<Requirement>
+  readonly partial: boolean
+}
+
+export interface Effect {
+  readonly id: string
+  readonly distance: number
+  readonly certainty: "Dependency" | "Possible"
+  readonly via: ReadonlyArray<Link>
+}
+
+export interface Ripple {
+  readonly changed_id: string
+  readonly direct: ReadonlyArray<Effect>
+  readonly indirect: ReadonlyArray<Effect>
+  readonly unaffected: ReadonlyArray<string>
+  readonly reconsider: ReadonlyArray<string>
+  readonly irrelevant_questions: ReadonlyArray<string>
+  readonly reconsider_options: ReadonlyArray<string>
 }

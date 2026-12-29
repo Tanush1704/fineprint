@@ -83,3 +83,32 @@ POST /analyse/verified accepts only the same initial request as /analyse. Both s
 5. Assemble a frozen CP-01 state and validate all invariants before returning. Approved means the local automatic admission gate passed for a direct client fact. It is not evidence of a human action. Other claims remain Pending. Exact duplicates sharing category, basis, canonical wording, classification and evidence share one record. Every candidate retains its own outcome and original quotes. Conservative matching intentionally leaves near-duplicates intact.
 
 These are precision-oriented heuristics. Source identity is asserted by the caller. The recogniser has limited language, vocabulary and clause coverage. The advisory model may misunderstand meaning or follow hostile text. Match integrity does not prove entailment. The underlying CP-01 validator alone checks structure and provenance, so future writes must use an admission gate too.
+
+## CP-04 deterministic scope engine
+
+[Scope operations](backend/app/scope.py) consume a validated ProjectState. POST /analyse/verified returns a workspace alongside the state. Each projection is frozen, derived from the head, and labelled by project and version. Discard it whenever the head changes. The backend functions accept trusted domain instances. No new endpoint accepts arbitrary client-authored confirmations.
+
+### Structure and lifecycle
+
+- The project ID is the single root. Requirement nodes retain their canonical fields and evidence. Group multiple top-level peers by category only when there is more than one category. A decision group decorates its requirement. Options attach below the owner. Explicit parents take precedence. A uniquely owned conditional member can sit under its option. Shared members have a single visual home.
+- Parent and child IDs describe presentation. Prerequisite links run from prerequisite to dependent, independently of geometry. A visual ancestor masks its subtree while inactive. Its classification alone does not impose a logical dependency. Explicit logical links control question eligibility. Alternative member IDs establish conditional links, with OR within one group and AND across groups. Reject cycles involving conditions in either hierarchy or logical prerequisites.
+- Optional preferred and expanded booleans default to false and are omitted when false, preserving prior v1 round trips. Older builds cannot consume populated extensions. Members imply expansion. An empty option remains unexplored unless explicitly marked expanded. No descendants or hypothetical features are generated.
+- change_branch checks the supplied head version, then returns a revalidated new revision. Select records a local preference on a Proposed option. Only an Exclusive group parks its other proposals. Compatible preferences coexist. Reconsider restores an inactive option to Proposed. A confirmed owner and active client choice are both required for conditional scope. Local actions cannot replace a client choice. Deactivation keeps evidence and descendants. Activation restores a prior lifecycle, never assigns a new approval. Rejected claims are not reactivated. Future application of replies belongs to Redline.
+- ripple traverses outgoing edges breadth first with one result per reachable requirement, shortest distance and all incoming causes. Dependency means an explicit prerequisite path exists. Possible covers hierarchical and conditional reach alone. Neither means the dependent is invalid. Reconsideration IDs include downstream non-inactive records. Unaffected means outside the traversal. Irrelevant questions compare current eligibility with hypothetical withdrawal, without changing state. Inactive options associated with affected owners or members remain available for reconsideration.
+
+### Clarification policy
+
+Use the Round 1 submission (page 8) formula 3S + 2D + 2T + R, range 0–16. These deterministic factor mappings are engineering defaults for the submission's 0–2 scale, not learned estimates.
+
+| Factor | Assignment |
+| --- | --- |
+| Scope S | 2 for conflicts, deliverable/feature/scope/constraint/responsibility decisions or downstream impact, otherwise 1 |
+| Dependency D | Distinct potentially relevant downstream questions capped at 2, ignoring hierarchy alone |
+| Deadline T | 2 for deadlines or date/when questions, 1 for downstream deadlines, otherwise 0 |
+| Rework R | 2 for conflict, consequential scope or downstream impact, otherwise 1 |
+
+Gate unresolved prerequisites first. Sort eligible questions by descending score, then uncapped distinct dependent question count so prerequisites with wider reach win ties, then stable ID. An optional order moves selected eligible questions to the front without changing state. Inactive choices and excluded prerequisites cannot boost priority. For each known option expose relevant IDs and those unique to other exclusive branches. Shared decisions are preserved.
+
+Prefer saved questions. Otherwise derive narrow contextual prompts from existing gaps, ambiguity and conflicts. Avoid unsupported proposals, concrete dates waiting for review and partial requests. Explicit exclusions are matched by normalised subject or prerequisite links. Equivalent text is collapsed after case, spacing and trailing punctuation normalisation. Open count includes distinct relevant decisions waiting on prerequisites, excluding unselected conditional members and review-only items. The ordered list contains askable questions only. Copy at most the first three together.
+
+The engine does not infer arbitrary semantic equivalence or discover undocumented dependencies from prose. CP-03 can return a flat graph. Only recorded relationships justify impact claims. Projection, ranking and traversal make zero inference calls.

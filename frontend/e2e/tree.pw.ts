@@ -13,7 +13,7 @@ const shot = async (page: Page, name: string) => {
     })
     expect(outside).toEqual([])
   }
-  await page.screenshot({ path: '../docs/screenshots/' + name + '.png' })
+  await page.screenshot({ path: 'test-results/screenshots/' + name + '.png' })
 }
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -125,6 +125,7 @@ for (const scenario of ['offline', 'quota', 'partial', 'empty', 'invalid']) {
           deliverables: [],
           exclusions: [],
           open_decisions: 0,
+          decisions: [],
           next_question: null,
         })
       }
@@ -148,3 +149,16 @@ for (const scenario of ['offline', 'quota', 'partial', 'empty', 'invalid']) {
     }
   })
 }
+
+test('client decisions exclude separate human reviews', async ({ page }) => {
+  const fixture = await (await page.request.get('/synthetic-mixed.json')).json()
+  const view = fixture.workspace
+  view.decisions = view.decisions.slice(0, 3)
+  view.open_decisions = view.decisions.length
+  await page.route('**/analyse/verified', (route) => route.fulfill({ json: fixture }))
+  await page.getByLabel('Client request').fill('Synthetic review grouping')
+  await page.getByText('Build scope tree').click()
+  await expect(page.locator('.count')).toHaveText('3 decisions open')
+  await expect(page.locator('.decisions .line')).toHaveCount(3)
+  await expect(page.getByText('Needs review').locator('..').locator('.line')).toHaveCount(2)
+})

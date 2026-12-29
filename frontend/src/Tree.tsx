@@ -50,7 +50,10 @@ export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
   const st = status(node)
   return (
     <g className={'leaf ' + st}>
-      <path transform={'scale(' + side + ' 1)'} d="M-8 7 C-12 -4 -3 -10 9 -10 C11 1 6 11 -8 7 Z" />
+      <path
+        transform={'scale(' + side + ' 1)'}
+        d="M-10 9 C-9 4 -13 -5 -2 -8 C3 -9 7 -9 11 -12 C10 -7 12 3 4 7 C-1 10 -5 7 -10 9 Z"
+      />
       <text y="3.4" textAnchor="middle">
         {symbols[st]}
       </text>
@@ -61,7 +64,7 @@ export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
 type Camera = { x: number; y: number; k: number }
 const limit = (k: number) => Math.max(0.35, Math.min(2.6, k))
 const ctx = document.createElement('canvas').getContext('2d')!
-ctx.font = '600 14px Arial'
+ctx.font = '400 14px Arial'
 const measure = (s: string) => ctx.measureText(s).width
 type Props = {
   view: Workspace
@@ -229,7 +232,7 @@ export function Tree({ view, selected, onSelect, impacts, panel, togglePanel }: 
                   (highlight(p.node.id) ? 'hot' : active.size ? 'quiet' : '') +
                   (status(p.node) === 'Inactive' ? ' inactive' : '')
                 }
-                strokeWidth={p.depth === 1 ? 1.75 : 1.35}
+                strokeWidth={p.depth === 1 ? 2.1 : p.depth === 2 ? 1.55 : 1.2}
               />
             ))}
             {scene.nodes.map((p) => {

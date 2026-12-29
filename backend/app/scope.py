@@ -59,6 +59,11 @@ class RankedQuestion(Record):
     reason: str
 
 
+class OpenDecision(Record):
+    text: str
+    requirement_ids: tuple[str, ...]
+
+
 class Workspace(Record):
     project: Project
     version: int
@@ -67,6 +72,7 @@ class Workspace(Record):
     groups: tuple[DecisionGroup, ...]
     links: tuple[Link, ...]
     open_decisions: int
+    decisions: tuple[OpenDecision, ...]
     next_question: RankedQuestion | None
     questions: tuple[RankedQuestion, ...]
     message: str
@@ -374,6 +380,13 @@ def prompt_for(r):
         if r.category == "deadline" and re.search(r"\d", trigger):
             # A concrete date awaiting human review is not an unanswered question.
             return None
+        if trigger == "easy to use" or trigger == "intuitive":
+            return "Which tasks should feel easiest for users?"
+        if any(
+            re.search(r"\b(not sure|unsure|undecided) about\b", e.quote, re.IGNORECASE)
+            for e in r.evidence
+        ):
+            return f"Should we include {label[:90]}?"
         if "launch date" in trigger:
             return "When should the project launch?"
         if re.search(r"\b(soon|quickly|asap|deadline|timing)\b", trigger):
@@ -391,7 +404,7 @@ def prompt_for(r):
 
 def rank(graph, removed=None):
     if graph.partial:
-        return (), 0
+        return (), ()
     resolved = {
         subject(r.claim)
         for r in graph.reqs.values()
@@ -419,7 +432,7 @@ def rank(graph, removed=None):
             answered.add(key(q.text))
         by_req[rid].append(q)
     grouped = {}
-    open_keys = set()
+    open_keys = {}
     potential = defaultdict(set)
     used_ids = {q.id for q in graph.snap.questions}
     for rid, r in graph.reqs.items():
@@ -449,7 +462,9 @@ def rank(graph, removed=None):
             potential[rid].add(key(text))
             if not graph.eligible(rid, removed=removed):
                 continue
-            open_keys.add(key(text))
+            _, members = open_keys.setdefault(key(text), (text, []))
+            if rid not in members:
+                members.append(rid)
             if not graph.eligible(rid, questions=True, removed=removed):
                 continue
             group = grouped.setdefault(key(text), (qid, text, []))
@@ -504,12 +519,58 @@ def rank(graph, removed=None):
             )
         )
     ranked.sort(key=lambda q: (-q.score, -q.dependent_decisions, q.id))
-    return tuple(ranked), len(open_keys)
+    return tuple(ranked), tuple(
+        OpenDecision(text=text, requirement_ids=tuple(ids))
+        for text, ids in open_keys.values()
+    )
+
+
+def area(r):
+    """View-only headings. No hierarchy edges or new scope facts."""
+    label = key(r.claim)
+    if r.category == "deliverable":
+        return "Deliverables"
+    if r.category == "responsibility":
+        return "Content & ownership"
+    if r.category == "deadline" or re.search(
+        r"\b(deadline|launch|timing|delivery date)\b", label
+    ):
+        return "Schedule"
+    if r.category == "design" or re.search(
+        r"\b(design|style|modern|usability|easy to use|intuitive|user friendly|appearance)\b",
+        label,
+    ):
+        return "Design & usability"
+    if re.search(r"\b(orders?|ordering|payments?|checkout|buy|cart)\b", label):
+        return "Orders & payments"
+    if re.search(r"\b(book|booking|appointments?|reserve|reservations?)\b", label):
+        return "Bookings"
+    if re.search(
+        r"\b(browse|search|view|read|explore|filter|compare|download)\b", label
+    ):
+        return "Finding content"
+    if r.category == "exclusion":
+        return "Out of scope"
+    return None
+
+
+def display_label(r):
+    label = r.claim
+    if r.classification == "Confirmed":
+        if r.category == "feature":
+            label = re.sub(r"^[a-z]+ can ", "", label)
+        if r.category == "responsibility":
+            label = re.sub(
+                r"^(we|i|the client) will (provide|supply) (?:the )?",
+                "Client supplies ",
+                label,
+            )
+    return label[:1].upper() + label[1:]
 
 
 def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
     graph = Graph(state)
-    questions, count = rank(graph)
+    questions, decisions = rank(graph)
     index = {q.id: q for q in questions}
     if len(order) != len(set(order)) or not set(order) <= index.keys():
         raise ValueError("Unknown or duplicate question")
@@ -556,17 +617,17 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
     categories = defaultdict(list)
     for r in graph.reqs.values():
         if not parents[r.id]:
-            categories[r.category].append(r.id)
+            categories[area(r)].append(r.id)
     buckets = {}
     for category, ids in categories.items():
-        if len(ids) > 1 and len(categories) > 1:
+        if category and len(ids) > 1 and len(categories) > 1:
             identity = "category:" + category
             while (
                 identity in graph.reqs or identity in graph.options or identity in nodes
             ):
                 identity += "_"
             buckets[category] = identity
-            add(identity, root, "Category", category.replace("_", " ").capitalize())
+            add(identity, root, "Category", category)
     grouped = {g.requirement_id for g in graph.groups.values()}
     explored = {graph.groups[a.group_id].requirement_id for a in graph.options.values()}
     for r in graph.reqs.values():
@@ -579,9 +640,9 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
         )
         add(
             r.id,
-            parents[r.id] or buckets.get(r.category, root),
+            parents[r.id] or buckets.get(area(r), root),
             "Requirement",
-            r.claim,
+            display_label(r),
             graph.eligible(r.id),
             requirement=r,
             expansion=expansion,
@@ -614,7 +675,8 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
         ),
         groups=graph.snap.groups,
         links=tuple(e for edges in graph.edges.values() for e in edges),
-        open_decisions=count,
+        open_decisions=len(decisions),
+        decisions=decisions,
         next_question=questions[0] if questions else None,
         questions=questions,
         message=message,

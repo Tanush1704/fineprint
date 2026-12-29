@@ -81,6 +81,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
   const current = selected ? index.get(selected) : null
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
+  const decisionIds = new Set(view.decisions.flatMap((d) => d.requirement_ids))
   const question = view.next_question
   const show = (id: string) => {
     select(id)
@@ -219,11 +220,38 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                   ),
                 )}
                 {list('Explicit exclusions', nodes(view.exclusions.map((r) => r.id)))}
+                {view.decisions.length > 0 && (
+                  <section className="decisions">
+                    <h3>Open decisions ({view.open_decisions})</h3>
+                    {view.decisions.map((d, i) => {
+                      const n = index.get(d.requirement_ids[0])!
+                      const id = selected && d.requirement_ids.includes(selected) ? selected : n.id
+                      return (
+                        <button
+                          key={i}
+                          className="line"
+                          title={d.text}
+                          aria-current={id === selected}
+                          onClick={() => show(id)}
+                        >
+                          <Mark node={n} />
+                          {view.decisions.filter((other) => other.requirement_ids[0] === n.id)
+                            .length > 1
+                            ? d.text
+                            : n.label}
+                        </button>
+                      )
+                    })}
+                  </section>
+                )}
                 {list(
-                  'Open decisions',
+                  'Needs review',
                   view.nodes.filter(
                     (n) =>
-                      n.available && n.requirement && n.requirement.classification !== 'Confirmed',
+                      n.available &&
+                      n.requirement &&
+                      !decisionIds.has(n.id) &&
+                      n.requirement.classification !== 'Confirmed',
                   ),
                 )}
                 {!view.nodes.some((n) => n.requirement) && <p>No requirements extracted.</p>}
@@ -243,6 +271,10 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                     {current.requirement?.lifecycle === 'Proposed' ? ' · Proposed' : ''}
                   </div>
                   <h3 className="claim">{current.label}</h3>
+                  {current.requirement &&
+                    current.requirement.claim.toLowerCase() !== current.label.toLowerCase() && (
+                      <p>{current.requirement.claim}</p>
+                    )}
                   {current.requirement && (
                     <p>
                       {current.requirement.category} · {current.requirement.classification} ·{' '}
@@ -384,6 +416,13 @@ function App() {
       if (
         !Array.isArray(snapshot.sources) ||
         !Array.isArray(view.links) ||
+        !Array.isArray(view.decisions) ||
+        view.decisions.length !== view.open_decisions ||
+        view.decisions.some(
+          (d) =>
+            !d.requirement_ids.length ||
+            d.requirement_ids.some((id: string) => !index.get(id)?.requirement),
+        ) ||
         !Array.isArray(view.exclusions) ||
         !Array.isArray(view.deliverables) ||
         [...view.exclusions, ...view.deliverables].some((r) => !index.get(r.id)?.requirement) ||

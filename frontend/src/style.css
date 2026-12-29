@@ -320,8 +320,8 @@ input:focus-visible + .switch {
   stroke-linecap: round;
 }
 .trunk {
-  stroke-width: 3;
-  stroke: var(--green);
+  fill: var(--green);
+  stroke: none;
 }
 .hot {
   stroke: var(--green);
@@ -341,7 +341,7 @@ input:focus-visible + .switch {
   opacity: 0.62;
 }
 .label {
-  font: 600 14px Arial;
+  font: 400 14px Arial;
   fill: var(--ink);
 }
 .root-label {

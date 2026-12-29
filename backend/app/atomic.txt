@@ -1,0 +1,10 @@
+
+Verified request addendum. Extract the named deliverable itself as the claim
+without styling adjectives, separate from each capability. For coordinated
+actions repeat the shared actor and modal in each claim, and quote the original
+sentence verbatim for each. Use the literal ownership clause including contractions
+for responsibility. Capture broad style, usability and approximate timing once
+each in vague_terms only, using the exact phrase as claim and quote. For an
+explicitly undecided option use only missing_decisions, kind missing, basis gap,
+with the subject as claim and intact undecided clause as quote. No extra inferred
+implementation work. Do not strip conditions, negations or exceptions.

@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from pydantic import Field
 
+from . import compound
 from .analysis import (
     _OVERRIDE,
     Analysis,
@@ -384,36 +385,53 @@ async def verify(
     if extraction.source_id != source.id or extraction.withheld_from != boundary:
         raise Failure(422, "Source or partial-analysis metadata mismatch.")
     groups = conflicts(source) if boundary is None else []
+    facts = compound.parse(source) if boundary is None and not groups else []
     metrics = Metrics()
     outcomes = []
     pending = []
     records = {}
-    for i, item in enumerate(extraction.candidates):
-        result, canonical, needs_model = assess(
-            source, item, f"candidate:{i + 1}", boundary, groups
-        )
-        outcomes.append(result)
-        if needs_model:
-            pending.append((result, item))
-        if result.integrity != "Exact" or (
-            boundary is not None and item.kind == "missing"
+
+    def record(result, category, basis, claim):
+        # Outside the compound grammar, collapse only repeated uncertainty
+        # about the same explicit trigger and identical source span.
+        if (
+            category in {"constraint", "deadline", "ambiguity"}
+            and basis == "explicit"
+            and result.classification == "Unclear"
+            and len(result.evidence) == 1
+            and not groups
+            and boundary is None
         ):
-            continue
+            quote = normalized(result.evidence[0].quote)
+            for trigger in (
+                "as soon as possible",
+                "quickly",
+                "soon",
+                "asap",
+                "modern",
+                "easy to use",
+                "intuitive",
+            ):
+                if quote == trigger and re.search(
+                    r"\b" + trigger + r"\b", normalized(claim)
+                ):
+                    category = "ambiguity"
+                    claim = trigger
+                    break
         confirmed = result.classification == "Confirmed"
         active = confirmed or result.classification in {"Conflict", "Missing"}
-        refs = tuple(result.evidence) if item.kind != "missing" else ()
-        claim = canonical or item.claim
+        refs = tuple(result.evidence) if category != "missing" else ()
         key = (
-            item.kind,
-            item.basis,
-            claim,
+            category,
+            basis,
+            normalized(claim),
             result.classification,
             tuple(result.evidence),
         )
         if key not in records:
             records[key] = Requirement(
-                id=f"req:{i + 1}",
-                category=item.kind,
+                id=f"req:{len(records) + 1}",
+                category=category,
                 claim=claim,
                 classification=result.classification,
                 origin="Client"
@@ -425,6 +443,70 @@ async def verify(
                 parent_id=None,
             )
         result.requirement_id = records[key].id
+
+    def accept_fact(result, fact):
+        result.evidence = [fact.sentence]
+        if fact.kind in {"ambiguity", "deadline"}:
+            result.classification = "Unclear"
+            result.support = "Uncertain"
+            result.reason = "Explicit uncertainty or subjective wording."
+            basis = "unresolved"
+        else:
+            result.classification = "Confirmed"
+            result.support = "Supported"
+            result.human_review = False
+            result.reason = "Explicit clause in a fully matched client request."
+            basis = "explicit"
+        record(result, fact.kind, basis, fact.claim)
+
+    cited = {}
+    matched = set()
+    for i, item in enumerate(extraction.candidates):
+        result, canonical, needs_model = assess(
+            source, item, f"candidate:{i + 1}", boundary, groups
+        )
+        outcomes.append(result)
+        if result.integrity != "Exact" or (
+            boundary is not None and item.kind == "missing"
+        ):
+            continue
+        matches = [fact for fact in facts if fact.matches(item)]
+        if len(matches) == 1:
+            fact = matches[0]
+            accept_fact(result, fact)
+            matched.add(fact)
+            # Only split an exact, complete, positively identified sentence.
+            # A fragment, inferred assertion or unrelated citation cannot seed a split.
+            ref = item.anchors[0]
+            if (
+                item.basis == "explicit"
+                and fact.kind in {"feature", "deliverable", "deadline", "ambiguity"}
+                and ref.start <= fact.sentence.start
+                and ref.end >= fact.sentence.end
+            ):
+                cited.setdefault(fact.sentence, result.candidate_id)
+        else:
+            if needs_model:
+                pending.append((result, item))
+            record(result, item.kind, item.basis, canonical or item.claim)
+
+    for j, fact in enumerate(facts):
+        if fact in matched or fact.sentence not in cited:
+            continue
+        if fact.kind in {"deliverable", "feature"} and not any(
+            f.sentence == fact.sentence and f.kind in {"deliverable", "feature"}
+            for f in matched
+        ):
+            continue
+        fact.sentence.verify({source.id: source})
+        result = Assessment(
+            candidate_id=f"{cited[fact.sentence]}:clause:{j + 1}",
+            integrity="Exact",
+            evidence=[fact.sentence],
+            reason="Split compound source",
+        )
+        accept_fact(result, fact)
+        outcomes.append(result)
     await advisory(provider, source, pending, metrics)
     snapshot = Snapshot(
         sources=(source,),

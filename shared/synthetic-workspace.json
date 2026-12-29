@@ -205,6 +205,26 @@
       }
     ],
     "open_decisions": 3,
+    "decisions": [
+      {
+        "text": "What should feel modern?",
+        "requirement_ids": [
+          "style"
+        ]
+      },
+      {
+        "text": "When should the project launch?",
+        "requirement_ids": [
+          "date"
+        ]
+      },
+      {
+        "text": "Which should we follow, “Orders” or “No orders”?",
+        "requirement_ids": [
+          "orders"
+        ]
+      }
+    ],
     "next_question": {
       "id": "ask:date",
       "text": "When should the project launch?",

@@ -22,6 +22,8 @@ def provider_schema(schema):
             for key in ("type", "required", "additionalProperties", "enum")
             if key in node
         }
+        if "const" in node:
+            result["enum"] = [node["const"]]
         if "properties" in node:
             result["properties"] = {k: inline(v) for k, v in node["properties"].items()}
         if "items" in node:

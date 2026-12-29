@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import compound
 from .domain import Evidence, SourceMessage
 
 PROMPT = Path(__file__).with_name("analysis_v5.txt").read_text()
@@ -89,6 +90,19 @@ class Extraction(Strict):
         return self
 
 
+class Gap(Candidate):
+    kind: Literal["missing"]
+    basis: Literal["gap"]
+
+
+class AtomicExtraction(Extraction):
+    missing_decisions: list[Gap] = Field(max_length=3)
+
+
+SENTENCES = Path(__file__).with_name("sentences.txt").read_text()
+ATOMIC = Path(__file__).with_name("atomic.txt").read_text()
+
+
 class Completion(Strict):
     content: str = Field(max_length=65536)
     input_tokens: Count | None = None
@@ -142,7 +156,7 @@ _OVERRIDE = re.compile(
 class Analysis(Strict):
     withheld_from: int | None
     source_id: str
-    prompt_version: Literal["5", "5-partial-1"]
+    prompt_version: Literal["5", "5-partial-1", "5-atomic-1", "5-sentences-1"]
     status: Literal["unverified"] = "unverified"
     candidates: list[Finding]
     usage: Usage
@@ -169,7 +183,7 @@ def locate(source: SourceMessage, citation: Citation) -> Evidence | None:
     return ref
 
 
-async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
+async def analyse(data: AnalysisInput, provider: Provider, *, atomic=False) -> Analysis:
     override = _OVERRIDE.search(data.text)
     boundary = override.start() if override else None
     visible = data.text[:boundary]
@@ -177,14 +191,38 @@ async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
         raise Failure(
             422, "Instruction override detected. Review and resend project text only."
         )
+    source = SourceMessage(id=data.source_id, text=data.text, origin="Client")
+    contract = AtomicExtraction if atomic and not override else Extraction
+    instructions = PROMPT + (PARTIAL if override else ATOMIC if atomic else "")
+    schema = contract.model_json_schema()
+    payload = visible
+    references = {}
+    if atomic and not override:
+        sentences = list(
+            dict.fromkeys(f.sentence.quote for f in compound.parse(source))
+        )
+        if sentences and all(
+            len(q) <= 320 and visible.count(q) == 1 for q in sentences
+        ):
+            references = {f"S{i + 1}": q for i, q in enumerate(sentences)}
+            payload = json.dumps(references, ensure_ascii=False)
+            schema["$defs"]["Citation"] = {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["sentence_id"],
+                "properties": {
+                    "sentence_id": {"type": "string", "enum": list(references)}
+                },
+            }
+            instructions = SENTENCES
     start = time.monotonic()
     for attempt in (1, 2):
         try:
             async with asyncio.timeout(15):
                 result = await provider.extract(
-                    PROMPT + PARTIAL if override else PROMPT,
-                    visible,
-                    Extraction.model_json_schema(),
+                    instructions,
+                    payload,
+                    schema,
                 )
             break
         except (Transient, TimeoutError) as exc:
@@ -194,12 +232,26 @@ async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
                 raise Failure(503, "Provider unavailable. Try again later.") from None
             await asyncio.sleep(0.25)
     try:
-        extracted = Extraction.model_validate(decode(result.content))
-    except (ValueError, RecursionError):
+        raw = decode(result.content)
+        if references:
+            # A citation is an opaque key into this request only. Reject extra
+            # fields and unknown keys. locate() still checks uniqueness and offsets.
+            for section in ("candidates", "vague_terms", "missing_decisions"):
+                for row in raw[section]:
+                    for index, ref in enumerate(row["citations"]):
+                        if not isinstance(ref, dict) or set(ref) != {"sentence_id"}:
+                            raise ValueError("Invalid citation")
+                        quote = references[ref["sentence_id"]]
+                        row["citations"][index] = {
+                            "before": "",
+                            "quote": quote,
+                            "after": "",
+                        }
+        extracted = contract.model_validate(raw)
+    except (TypeError, KeyError, ValueError, RecursionError):
         raise Failure(
             502, "Invalid provider output. Review manually or retry."
         ) from None
-    source = SourceMessage(id=data.source_id, text=data.text, origin="Client")
     findings = []
     for item in extracted.items:
         if any(c.before + c.quote + c.after not in visible for c in item.citations):
@@ -225,7 +277,13 @@ async def analyse(data: AnalysisInput, provider: Provider) -> Analysis:
     return Analysis(
         source_id=data.source_id,
         withheld_from=boundary,
-        prompt_version="5-partial-1" if override else "5",
+        prompt_version="5-partial-1"
+        if override
+        else "5-sentences-1"
+        if references
+        else "5-atomic-1"
+        if atomic
+        else "5",
         candidates=findings,
         usage=usage,
     )

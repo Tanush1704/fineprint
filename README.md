@@ -87,3 +87,7 @@ Run both servers above. The real action uses the configured backend provider. Ke
 Select a leaf with a click, Enter or Space. Use the small plus and minus circles to unfold or fold known branches. Show alternatives reveals proposed and inactive choices. Select Catalogue and Show Scope Ripple to trace recorded dependencies. Drag the canvas or use arrow keys while focused. Wheel or plus and minus zoom, Home fits and Reset returns to 100%. Drag the panel divider or focus it and use left and right arrows.
 
 With both servers up and Google Chrome installed, run `npm --prefix frontend run e2e`. This refreshes synthetic screenshots. The live case is opt-in. Only with confirmed free quota, run `LIVE_GROQ=1 npm --prefix frontend run e2e -- --grep live` to submit one fixed synthetic request. Model results can vary. See the [verification report](docs/CP-05-VERIFICATION.md).
+
+## CP-05.1 corrective verification
+
+Local browser checks write under frontend/test-results. With both servers running and verified free quota, run one representative case using `CORRECTION_CASE=school npm --prefix frontend run e2e -- --grep "live correction school"`. The other synthetic case is clinic. The client regression reads REVIEW_REQUEST privately from the environment and requires CORRECTION_CASE=client. Keep client text and captures out of Git. [Results and known limits](docs/CP-05.1-VERIFICATION.md).

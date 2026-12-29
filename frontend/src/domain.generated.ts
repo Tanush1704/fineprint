@@ -114,6 +114,11 @@ export interface Link {
   readonly option_id: string | null
 }
 
+export interface OpenDecision {
+  readonly text: string
+  readonly requirement_ids: ReadonlyArray<string>
+}
+
 export interface RankedQuestion {
   readonly id: string
   readonly text: string
@@ -149,6 +154,7 @@ export interface Workspace {
   readonly groups: ReadonlyArray<DecisionGroup>
   readonly links: ReadonlyArray<Link>
   readonly open_decisions: number
+  readonly decisions: ReadonlyArray<OpenDecision>
   readonly next_question: RankedQuestion | null
   readonly questions: ReadonlyArray<RankedQuestion>
   readonly message: string

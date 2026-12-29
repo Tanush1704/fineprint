@@ -106,7 +106,7 @@ export function layout(
   const narrow = width < 580
   const labelMax = narrow
     ? Math.max(76, Math.min(120, width / 2 - 88))
-    : Math.min(161, width * 0.18)
+    : Math.min(235, width * 0.245)
   function visible(id: string) {
     const n = index.get(id)!
     return (
@@ -152,7 +152,7 @@ export function layout(
   const space = Math.max(narrow ? 22 : 52, width / 2 - maxReach - 30)
   const startX = Math.min(width * 0.215, Math.max(width * 0.17, space))
   const stem = Math.min(14, width * 0.018)
-  const trunk = 'M0 0 C0 ' + -base * 0.52 + ' ' + -stem * 0.27 + ' ' + -base * 0.75 + ' 0 ' + -base
+  const trunk = `M-2.8 0 C-2 ${-base * 0.45} ${-stem * 0.25 - 1.2} ${-base * 0.75} -1 ${-base} Q0 ${-base - 1.4} 1 ${-base} C${1.2 - stem * 0.25} ${-base * 0.75} 2 ${-base * 0.45} 2.8 0 Q0 1.6 -2.8 0Z`
   function place(
     p: Plan,
     side: number,

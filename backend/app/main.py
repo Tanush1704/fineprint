@@ -75,7 +75,11 @@ async def initial(request: Request, response: Response, model=AnalysisInput):
             raise HTTPException(429, "Local request limit reached. Wait one minute.")
         recent.append(now)
         response.headers["Cache-Control"] = "no-store"
-        return data, await analyse(data, provider), provider
+        return (
+            data,
+            await analyse(data, provider, atomic=isinstance(data, ProjectInput)),
+            provider,
+        )
     except Failure as exc:
         raise HTTPException(exc.status, exc.detail) from None
 

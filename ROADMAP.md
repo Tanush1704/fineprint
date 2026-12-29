@@ -31,3 +31,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-05 verification
 
 [Living tree and browser checks](docs/CP-05-VERIFICATION.md) completed with read-only evidence and Scope Ripple. CP-06 remains pending approval. Carry device coverage, screen-reader review and touch target refinements into CP-10.
+
+## CP-05.1 corrective checkpoint
+
+[Compound requests and tree organisation](docs/CP-05.1-VERIFICATION.md) address the CP-05 review before editing begins. Track broader language coverage and independently labelled admission rates in CP-11. CP-06 awaits approval.

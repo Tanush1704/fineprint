@@ -888,3 +888,61 @@ section p {
 button[hidden] {
   display: none;
 }
+
+.replyfield {
+  flex: 1;
+  min-width: 0;
+}
+.reply textarea {
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 14px;
+  max-height: 20vh;
+}
+.reply textarea:focus {
+  min-height: 68px;
+}
+.reply select,
+.redline select {
+  width: 100%;
+  font: inherit;
+  color: var(--green);
+  padding: 8px;
+  background: var(--light);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.redline small {
+  display: block;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.redline blockquote {
+  white-space: pre-wrap;
+}
+.redline summary {
+  cursor: pointer;
+  color: var(--green);
+  margin: 12px 0;
+}
+.redline .actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.historic {
+  background: #f5dfb9;
+  padding: 8px;
+}
+.tabs {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map path {
+    transition:
+      fill 0.24s,
+      stroke 0.24s;
+  }
+}

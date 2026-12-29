@@ -42,4 +42,8 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 
 ## CP-07 verification
 
-[Split View and on-demand interpretations](docs/CP-07-VERIFICATION.md) covers proposed alternatives, context changes, deterministic impacts and pending brief preferences. Await review before CP-08 Redline.
+[Split View and on-demand interpretations](docs/CP-07-VERIFICATION.md) covers proposed alternatives, context changes, deterministic impacts and pending brief preferences. CP-07 approved.
+
+## CP-08 verification
+
+[Redline and living revisions](docs/CP-08-VERIFICATION.md) covers bounded reply analysis, review, historical inspection and restoration. Await approval before CP-09. Cross-session storage and additional export formats remain pending.

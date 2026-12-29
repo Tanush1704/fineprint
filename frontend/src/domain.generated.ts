@@ -60,7 +60,21 @@ export interface Question {
   readonly group_id: string
 }
 
+export interface Redline {
+  readonly id: string
+  readonly kind: "Addition" | "Clarification" | "Amendment" | "Removal" | "Exclusion" | "Contradiction" | "Selection"
+  readonly target: string
+  readonly category: string
+  readonly evidence: Evidence
+  readonly options: ReadonlyArray<string>
+  readonly outcome: "Pending" | "Accepted" | "Rejected" | "Held"
+  readonly verification: string
+  readonly direct: ReadonlyArray<string>
+  readonly potential: ReadonlyArray<string>
+}
+
 export interface Requirement {
+  readonly reconsider?: boolean
   readonly id: string
   readonly category: string
   readonly claim: string
@@ -73,6 +87,10 @@ export interface Requirement {
 }
 
 export interface Revision {
+  readonly timestamp?: string | null
+  readonly reply_id?: string | null
+  readonly question_version?: number | null
+  readonly redlines?: ReadonlyArray<Redline>
   readonly version: number
   readonly event: RevisionEvent
   readonly snapshot: Snapshot

@@ -191,3 +191,37 @@ async def interpretations(request: Request, response: Response) -> split.Result:
         raise HTTPException(
             422, "Check the decision, revision and proposal wording."
         ) from None
+
+
+@app.post("/scope/reply")
+async def reply(request: Request, response: Response):
+    from . import redline
+    from .scope import workspace
+
+    response.headers["Cache-Control"] = "no-store"
+    raw = await read_body(request, 4 * 1024 * 1024)
+    try:
+        decode(raw.decode("utf-8"))
+        cmd = redline.Command.model_validate_json(raw)
+        key = (cmd.state.project.id, cmd.version, "reply")
+        if key in exploring:
+            raise Failure(409, "Reply already being processed.")
+        exploring.add(key)
+        try:
+            state, usage = await redline.process(cmd, split_provider)
+            return {"state": state, "workspace": workspace(state), "usage": usage}
+        finally:
+            exploring.discard(key)
+    except split.AttemptFailure as exc:
+        return JSONResponse(
+            status_code=exc.status,
+            headers={"Cache-Control": "no-store"},
+            content={
+                "detail": exc.detail,
+                "usage": exc.usage.model_dump() if exc.usage else None,
+            },
+        )
+    except Failure as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "Check the reply and project revision.") from None

@@ -75,6 +75,11 @@ export function brief(view: Workspace) {
     .map((node) => ({ node, text: line(node.requirement!.claim) }))
   if (decisions.length) sections.push({ heading: 'Open decisions', rows: decisions, pending: true })
   if (review.length) sections.push({ heading: 'Needs review', rows: review, pending: true })
+  const affected = view.nodes
+    .filter((n) => n.requirement?.reconsider && n.available)
+    .map((node) => ({ node, text: line(node.label) }))
+  if (affected.length)
+    sections.push({ heading: 'Reconsider after scope changes', rows: affected, pending: true })
   const preferences = view.nodes
     .filter((n) => n.available && n.option?.preferred && !n.outdated)
     .map((node) => ({

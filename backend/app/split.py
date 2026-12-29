@@ -18,6 +18,7 @@ from .domain import (
     Revision,
     RevisionEvent,
     Text,
+    stamp,
 )
 from .scope import (
     Graph,
@@ -239,13 +240,17 @@ def append(state, rid, options, mode, manual):
         change_id=None,
     )
     return state.append(
-        Revision(version=state.version + 1, event=event, snapshot=updated)
+        Revision(
+            timestamp=stamp(), version=state.version + 1, event=event, snapshot=updated
+        )
     )
 
 
 async def apply(command, provider_factory):
     state = command.state
-    if command.version != state.version:
+    if command.version != state.version or any(
+        l.outcome == "Pending" for l in state.revisions[-1].redlines
+    ):
         raise Failure(409, "The project changed. Reopen the decision.")
     graph = Graph(state)
     target = command.target

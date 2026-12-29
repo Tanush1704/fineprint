@@ -51,3 +51,9 @@ The checklist contains confirmed active deliverables only. Empty boxes in plain-
 ## Exploring an open decision
 
 A freelancer can compare interpretations where the scope is unclear or missing, add another idea, or leave the question open. Preferring an option records a proposal. Only exclusive competitors are set aside automatically. Uncertain relationships preserve every option. Client wording supports the parent decision alone. Preferences never resolve the question or add confirmed work. The user can revisit a choice and inspect recorded dependencies without spending more AI quota.
+
+## CP-08 client replies
+
+Paste a client reply into the existing project. For numbered replies, identify the version of the questions that the client answered. An ambiguous mapping needs clarification. Ordinary replies can address just part of the scope. Silence leaves existing commitments intact.
+
+Redline preserves the original message and shows only changes with their evidence and ripple. Review proposed changes individually or approve eligible changes together. Held statements need clearer client wording. Rejecting a change preserves current scope. A confirmed choice can reveal downstream questions without deciding them. Review historical evidence and restore earlier work through a new revision. History lives in the open project until the session ends.

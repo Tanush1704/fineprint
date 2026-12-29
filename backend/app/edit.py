@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
-from .domain import ProjectState, Requirement, Revision, RevisionEvent, Text
+from .domain import ProjectState, Requirement, Revision, RevisionEvent, Text, stamp
 from .scope import Graph, Workspace, workspace
 
 
@@ -60,7 +60,9 @@ def formatting(text):
 
 def revise(edit: Edit) -> Updated:
     state = edit.state
-    if edit.version != state.version:
+    if edit.version != state.version or any(
+        l.outcome == "Pending" for l in state.revisions[-1].redlines
+    ):
         raise Stale()
     graph = Graph(state)
     snap = graph.snap
@@ -102,6 +104,7 @@ def revise(edit: Edit) -> Updated:
     if not previous:
         requirements += (updated,)
     revision = Revision(
+        timestamp=stamp(),
         version=state.version + 1,
         snapshot=snap.model_copy(update={"requirements": requirements}),
         event=RevisionEvent(

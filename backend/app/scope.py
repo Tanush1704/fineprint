@@ -17,6 +17,7 @@ from .domain import (
     Revision,
     RevisionEvent,
     Snapshot,
+    stamp,
 )
 
 
@@ -204,7 +205,9 @@ def change_branch(
         change_id=None,
         reason=f"Workspace action: {action} {target}",
     )
-    return state.append(Revision(version=version, event=event, snapshot=updated))
+    return state.append(
+        Revision(timestamp=stamp(), version=version, event=event, snapshot=updated)
+    )
 
 
 def key(text):
@@ -231,7 +234,16 @@ class Graph:
         self.parents = defaultdict(list)
         self.edges = defaultdict(list)
         self.members = defaultdict(lambda: defaultdict(list))
-        self.partial = any(_OVERRIDE.search(s.text) for s in snap.sources)
+        quarantined = {
+            r.reply_id
+            for r in state.revisions
+            if r.reply_id
+            and not r.redlines
+            and r.event.reason == "Instruction override detected · reply quarantined"
+        }
+        self.partial = any(
+            _OVERRIDE.search(s.text) for s in snap.sources if s.id not in quarantined
+        )
         for r in snap.requirements:
             if r.parent_id:
                 self.link(r.parent_id, r.id, "Hierarchy")
@@ -617,11 +629,60 @@ def interpretation_context(graph, rid):
     }
 
 
+def relevant_context(graph, rid, option):
+    context = interpretation_context(graph, rid)
+    if not context:
+        return None
+    # Background activities help generation but do not all invalidate a choice.
+    adjacent = {edge.source for edge in graph.parents[rid]} | {
+        edge.target for edge in graph.edges[rid]
+    }
+    terms = set(
+        re.findall(
+            r"[a-z]{4,}",
+            (
+                context["decision"]
+                + " "
+                + option.label
+                + " "
+                + option.impact
+                + " "
+                + " ".join(option.details.dependencies)
+            ).lower(),
+        )
+    )
+    terms -= {
+        "with",
+        "will",
+        "from",
+        "that",
+        "this",
+        "client",
+        "customers",
+        "should",
+        "have",
+        "need",
+    }
+    context["confirmed"] = [
+        (x.category, x.claim)
+        for x in graph.reqs.values()
+        if x.id != rid
+        and x.classification == "Confirmed"
+        and graph.eligible(x.id)
+        and (
+            x.id in adjacent
+            or x.category in {"constraint", "exclusion"}
+            or terms.intersection(re.findall(r"[a-z]{4,}", x.claim.lower()))
+        )
+    ]
+    return context
+
+
 def outdated_options(graph):
     contexts = {}
     stale = set()
     for option in graph.options.values():
-        if not option.details:
+        if not option.details or option.lifecycle == "Active":
             continue
         rid = graph.groups[option.group_id].requirement_id
         version = option.details.source_version
@@ -634,11 +695,17 @@ def outdated_options(graph):
                     }
                 )
             )
-        if interpretation_context(graph, rid) != interpretation_context(
-            contexts[version], rid
+        if relevant_context(graph, rid, option) != relevant_context(
+            contexts[version], rid, option
         ):
             stale.add(option.id)
-    return stale
+    # A comparison is one generated batch. Refresh its siblings together.
+    groups = {graph.options[key].group_id for key in stale}
+    return {
+        a.id
+        for a in graph.options.values()
+        if a.group_id in groups and a.lifecycle != "Active"
+    }
 
 
 def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
@@ -703,6 +770,28 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
             add(identity, root, "Category", category)
     grouped = {g.requirement_id for g in graph.groups.values()}
     explored = {graph.groups[a.group_id].requirement_id for a in graph.options.values()}
+    # Keep the decision label on the parent and the chosen wording on its leaf.
+    names = {}
+    for prior, revision in zip(state.revisions, state.revisions[1:], strict=False):
+        if not revision.reply_id or prior.reply_id == revision.reply_id:
+            continue
+        for line in revision.redlines:
+            if line.kind == "Selection":
+                previous = next(
+                    (
+                        item
+                        for item in prior.snapshot.requirements
+                        if item.id == line.target
+                    ),
+                    None,
+                )
+                if previous and previous.classification != "Confirmed":
+                    names[line.target] = display_label(previous)
+    selected = {
+        graph.groups[a.group_id].requirement_id
+        for a in graph.options.values()
+        if a.lifecycle == "Active"
+    }
     for r in graph.reqs.values():
         expansion = (
             "Expanded"
@@ -715,7 +804,7 @@ def workspace(state: ProjectState, order: tuple[str, ...] = ()) -> Workspace:
             r.id,
             parents[r.id] or buckets.get(area(r), root),
             "Requirement",
-            display_label(r),
+            names.get(r.id, display_label(r)) if r.id in selected else display_label(r),
             graph.eligible(r.id),
             requirement=r,
             expansion=expansion,

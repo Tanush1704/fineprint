@@ -1,5 +1,6 @@
 """Version 1 domain. All nested collections are immutable tuples."""
 
+from datetime import UTC, datetime
 from graphlib import CycleError, TopologicalSorter
 from typing import Annotated, Literal, Self
 
@@ -46,6 +47,7 @@ class Evidence(Record):
 
 
 class Requirement(Record):
+    reconsider: bool = Field(default=False, exclude_if=lambda v: not v)
     id: Text
     category: Text
     claim: Text
@@ -271,7 +273,36 @@ class Snapshot(Record):
         return self
 
 
+def stamp():
+    return datetime.now(UTC).isoformat()
+
+
+class Redline(Record):
+    id: Text
+    kind: Literal[
+        "Addition",
+        "Clarification",
+        "Amendment",
+        "Removal",
+        "Exclusion",
+        "Contradiction",
+        "Selection",
+    ]
+    target: Text
+    category: Text
+    evidence: Evidence
+    options: tuple[Text, ...]
+    outcome: Literal["Pending", "Accepted", "Rejected", "Held"]
+    verification: Text
+    direct: tuple[Text, ...]
+    potential: tuple[Text, ...]
+
+
 class Revision(Record):
+    timestamp: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    reply_id: Text | None = Field(default=None, exclude_if=lambda v: v is None)
+    question_version: Index | None = Field(default=None, exclude_if=lambda v: v is None)
+    redlines: tuple[Redline, ...] = Field(default=(), exclude_if=lambda v: not v)
     version: Index
     event: RevisionEvent
     snapshot: Snapshot
@@ -344,6 +375,70 @@ class ProjectState(Record):
                     raise ValueError("Reviewed proposal still pending")
                 if event.kind == "Approve" and proposal.base_version != number - 2:
                     raise ValueError("Stale approval requires a fresh proposal")
+            if revision.reply_id:
+                if len({line.id for line in revision.redlines}) != len(
+                    revision.redlines
+                ):
+                    raise ValueError("Duplicate review item")
+                if revision.reply_id in previous:
+                    prior = self.revisions[number - 2]
+                    if prior.reply_id != revision.reply_id or len(
+                        prior.redlines
+                    ) != len(revision.redlines):
+                        raise ValueError("Stale reply review")
+                    for old, line in zip(
+                        prior.redlines, revision.redlines, strict=True
+                    ):
+                        if old == line:
+                            continue
+                        if (
+                            old.model_copy(update={"outcome": line.outcome}) != line
+                            or old.outcome not in {"Pending", "Held"}
+                            or line.outcome not in {"Accepted", "Rejected"}
+                            or old.outcome == "Held"
+                            and line.outcome != "Rejected"
+                        ):
+                            raise ValueError(
+                                "Review changed evidence or bypassed a hold"
+                            )
+                if (
+                    revision.question_version is not None
+                    and not 1 <= revision.question_version < number
+                ):
+                    raise ValueError("Invalid question list")
+                sources = {s.id: s for s in revision.snapshot.sources}
+                if (
+                    revision.reply_id not in sources
+                    or sources[revision.reply_id].origin != "Client"
+                ):
+                    raise ValueError("Missing client reply")
+                for line in revision.redlines:
+                    if line.evidence.source_id != revision.reply_id:
+                        raise ValueError("Reply mismatch")
+                    line.evidence.verify(sources)
+                    req_ids = {r.id for r in snapshot.requirements}
+                    if (
+                        line.kind not in {"Addition", "Contradiction", "Exclusion"}
+                        and line.target not in req_ids
+                    ):
+                        raise ValueError("Missing change target")
+                    require_subset((*line.direct, *line.potential), req_ids)
+                    owners = {g.id: g.requirement_id for g in snapshot.groups}
+                    require_subset(
+                        line.options,
+                        {
+                            a.id
+                            for a in snapshot.alternatives
+                            if owners[a.group_id] == line.target
+                        },
+                    )
+                    if (
+                        bool(line.options) != (line.kind == "Selection")
+                        and line.kind != "Contradiction"
+                    ):
+                        raise ValueError("Option mismatch")
+            elif revision.redlines:
+                raise ValueError("Missing reply")
             previous = current
         return self
 

@@ -34,3 +34,7 @@ CP-06 used OpenAI Codex for deterministic edit handling, frontend document proje
 ## CP-07 · 29 December 2026
 
 Codex assisted with the interpretation contract, prompt and validation, canonical revisions and projections, React comparison and branch controls, regression tests, browser inspection, captures and documentation. Groq openai/gpt-oss-120b supplied live analysis and proposed interpretations. The manual Willow case exercises an existing synthetic graph. Offline failure tests use controlled responses. No new runtime dependency, paid service or external project code was added. See [observations and limits](CP-07-VERIFICATION.md).
+
+## CP-08 · 29 December 2026
+
+Codex assisted with the reply protocol, model instructions, evidence checks, revision and restore logic, workspace controls, tests, captures and documentation. Live Groq openai/gpt-oss-120b processed a synthetic florist request, alternatives and subsequent messages. The first attempted AI selection failed validation. The corrected exact-label path is deterministic. Previously captured live results were reused for quota-limited browser checks. A separate Willow Bakery demo demonstrates recorded dependencies. No external project code, new package or paid integration was added. See [the report](CP-08-VERIFICATION.md).

@@ -1,3 +1,4 @@
+import { RedlinePanel, type ReplyAction } from './Redline'
 import { Split, type Action, type Meter } from './Split'
 import { Brief, type Draft } from './BriefEditor'
 import { useState, useRef } from 'react'
@@ -64,7 +65,16 @@ function Wordmark() {
 }
 function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => void }) {
   const [head, setHead] = useState(data)
-  const { workspace: view, state } = head
+  const [archive, setArchive] = useState<Result | null>(null)
+  const { workspace: view, state } = archive ?? head
+  const [review, setReview] = useState(false)
+  const [reply, setReply] = useState('')
+  const [questionVersion, setQuestionVersion] = useState(0)
+  const [replyError, setReplyError] = useState('')
+  const [usage, setUsage] = useState<Meter>()
+  const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
+  const changes = state.revisions.at(-1)!.redlines ?? []
+  const pending = changes.some((l) => l.outcome === 'Pending')
   const [full, setFull] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [notice, setNotice] = useState('')
@@ -95,8 +105,88 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
     select(id)
     setFull(false)
   }
+  const runReply = async (action: ReplyAction, target = '', revision = 0) => {
+    if (lock.current) return
+    setPanel(true)
+    setReview(true)
+    setReplyError('')
+    if (draft) {
+      setReplyError('Finish your brief edit first.')
+      return
+    }
+    lock.current = true
+    setBusy(true)
+    if (action === 'analyse') setUsage(undefined)
+    try {
+      const historic = action === 'inspect'
+      const next = await get<Result>(
+        '/scope/reply',
+        {
+          state: head.state,
+          version: head.state.version,
+          action,
+          target,
+          revision: action === 'analyse' && numbered ? questionVersion : revision,
+          text: action === 'analyse' ? reply : '',
+        },
+        setUsage,
+      )
+      if (
+        next.state.project.id !== head.state.project.id ||
+        next.state.version !== (historic ? revision : head.state.version + 1) ||
+        next.workspace.version !== next.state.version
+      )
+        throw Error('Stale response. Reopen Redline.')
+      const nodes = indexTree(next.workspace)
+      const snapshot = next.state.revisions.at(-1)!.snapshot
+      if (
+        next.state.revisions
+          .at(-1)
+          ?.redlines?.some((l) => !matchesEvidence(l.evidence, snapshot.sources)) ||
+        snapshot.requirements.some((r) =>
+          r.evidence.some((e) => !matchesEvidence(e, snapshot.sources)),
+        )
+      )
+        throw Error('Could not verify reply evidence.')
+      if (
+        action === 'analyse' &&
+        !snapshot.sources.some(
+          (s) => s.id === next.state.revisions.at(-1)?.reply_id && s.text === reply,
+        )
+      )
+        throw Error('Mismatched reply source.')
+      if (!historic) setHead(next)
+      setArchive(historic && revision !== head.state.version ? next : null)
+      if (action === 'analyse') {
+        setReply('')
+        setQuestionVersion(0)
+      }
+      if (action === 'restore') setUsage(undefined)
+      setReview(true)
+      setPanel(true)
+      setRipple(null)
+      setBranches(new Set())
+      const rev = next.state.revisions.at(-1)!
+      const id =
+        rev.redlines?.find((l) => l.id === target)?.target ??
+        rev.redlines?.[0]?.target ??
+        rev.event.affected_ids.find((i) => nodes.get(i)?.requirement)
+      if (id && nodes.has(id)) {
+        if (nodes.get(id)?.requirement?.lifecycle === 'Inactive') setAlternatives(true)
+        expose(id)
+      } else {
+        select(null)
+        setUnfold(null)
+      }
+    } catch (e) {
+      setReplyError(message(e))
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
   const interpret = async (action: Action, target: string, label?: string) => {
-    if (lock.current || !owner) return
+    if (archive || pending || lock.current || !owner) return
     if (draft) {
       setSplitError('Save or cancel the brief edit first.')
       return
@@ -139,6 +229,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         !indexTree(result.workspace).has(owner.id)
       )
         throw Error('Stale response. Reopen this decision.')
+      setUsage(undefined)
       setHead({ state: result.state, workspace: result.workspace })
 
       setNotice('')
@@ -158,6 +249,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
   const question = view.next_question
   const show = (id: string) => {
     if (busy) return
+    setReview(false)
     setUnfold(null)
     setSplitError('')
     select(id)
@@ -168,13 +260,14 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
   }
   const switchView = (doc: boolean) => {
     if (lock.current) return
+    setReview(false)
     setFull(doc)
     setPanel(!doc && window.innerWidth > 750)
     setEvidence(false)
     setReveal((n) => n + 1)
   }
   const save = async () => {
-    if (!draft || lock.current) return
+    if (archive || pending || !draft || lock.current) return
     lock.current = true
     setSaving(true)
     try {
@@ -191,6 +284,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
       )
         throw Error('Unexpected revision. Edit was not applied.')
       setUnfold(null)
+      setUsage(undefined)
       setHead({ state: next.state, workspace: next.workspace })
       setRipple(null)
       select(next.changed_id)
@@ -224,7 +318,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         setDraft(d)
       }}
       save={save}
-      saving={saving}
+      saving={saving || busy || !!archive || pending}
       notice={notice}
       full={full}
     />
@@ -259,6 +353,15 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
         <Wordmark />
         <span className="slash">/</span>
         <strong className="project">{view.project.title}</strong>
+        {archive && (
+          <button
+            className="historic"
+            disabled={busy}
+            onClick={() => runReply('inspect', '', head.state.version)}
+          >
+            History v{state.version} · Return to current
+          </button>
+        )}
         <span className="count">
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
@@ -304,7 +407,15 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
               view={view}
               selected={selected}
               onSelect={show}
-              impacts={impact ? [...impact.direct, ...impact.indirect].map((e) => e.id) : []}
+              impacts={
+                review
+                  ? changes
+                      .filter((l) => l.outcome !== 'Rejected')
+                      .flatMap((l) => [l.target, ...l.direct, ...l.potential])
+                  : impact
+                    ? [...impact.direct, ...impact.indirect].map((e) => e.id)
+                    : []
+              }
               panel={panel}
               togglePanel={() => setPanel(!panel)}
             />
@@ -319,15 +430,50 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
               {question && <Copy text={question.text} />}
             </div>
             <div className="reply">
-              <input
-                aria-label="Client reply"
-                disabled
-                placeholder="Client replies · Coming in CP-08"
-              />
-              <button disabled>
-                <Icon name="send" />
-                Review reply
-              </button>
+              {archive ? (
+                <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
+                  Restore v{state.version} as new
+                </button>
+              ) : (
+                <>
+                  <div className="replyfield">
+                    <textarea
+                      aria-label="Client reply"
+                      rows={numbered ? 3 : 1}
+                      disabled={busy || saving}
+                      maxLength={4000}
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder="Paste a client reply…"
+                      title="Review sends the reply and relevant scope to your configured provider. Redact sensitive text."
+                    />
+                    {numbered && (
+                      <select
+                        aria-label="Original question version"
+                        value={questionVersion}
+                        disabled={busy}
+                        onChange={(e) => setQuestionVersion(Number(e.target.value))}
+                      >
+                        <option value={0}>Which question list?</option>
+                        {state.revisions.map((r) => (
+                          <option key={r.version} value={r.version}>
+                            v{r.version} · {r.event.reason}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <button
+                    disabled={busy || saving || (!pending && !reply.trim())}
+                    onClick={() =>
+                      pending ? (setReview(true), setPanel(true)) : runReply('analyse')
+                    }
+                  >
+                    <Icon name="send" />
+                    {busy ? 'Working…' : pending ? 'Review changes' : 'Review reply'}
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}
@@ -361,15 +507,43 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
             </button>
           </div>
           <div className="tabs" hidden={full}>
-            <button aria-pressed={!evidence} onClick={() => setEvidence(false)}>
+            <button
+              aria-pressed={!review && !evidence}
+              onClick={() => {
+                setReview(false)
+                setEvidence(false)
+              }}
+            >
               Brief
             </button>
-            <button aria-pressed={evidence} onClick={() => setEvidence(true)}>
+            <button
+              aria-pressed={!review && evidence}
+              onClick={() => {
+                setReview(false)
+                setEvidence(true)
+              }}
+            >
               Evidence
             </button>
+            <button aria-pressed={review} onClick={() => setReview(true)}>
+              Redline · v{state.version}
+            </button>
           </div>
-          <div className="scroll" key={String(evidence) + selected}>
-            {!evidence ? (
+          <div className="scroll" key={String(evidence) + selected + String(review) + view.version}>
+            {review ? (
+              <RedlinePanel
+                state={state}
+                live={head.state}
+                run={runReply}
+                disabled={busy || saving}
+                error={replyError}
+                meter={usage}
+                focus={(id) => {
+                  if (index.get(id)?.requirement?.lifecycle === 'Inactive') setAlternatives(true)
+                  expose(id)
+                }}
+              />
+            ) : !evidence ? (
               brief
             ) : !current ? (
               <p>Select a leaf in the tree to see its evidence.</p>
@@ -390,6 +564,9 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                     )}
                   {current.requirement && (
                     <p>
+                      {current.requirement.reconsider && (
+                        <strong>Reconsider after upstream change · </strong>
+                      )}
                       {current.requirement.category} · {current.requirement.classification} ·{' '}
                       {current.requirement.origin} · {current.requirement.review}
                     </p>
@@ -422,7 +599,7 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                     key={current.id + ':' + view.version}
                     parent={current}
                     view={view}
-                    busy={busy || saving}
+                    busy={busy || saving || !!archive || pending}
                     run={interpret}
                     error={splitError}
                     meter={meters[current.id]}
@@ -431,7 +608,11 @@ function Desk({ data, demo, back }: { data: Result; demo: boolean; back: () => v
                 )}
                 <section>
                   <h3>
-                    {current.option ? 'Parent wording · Proposal unconfirmed' : 'Source evidence'}
+                    {current.option
+                      ? current.option.lifecycle === 'Active'
+                        ? 'Client selection'
+                        : 'Parent wording · Proposal unconfirmed'
+                      : 'Source evidence'}
                   </h3>
                   {owner?.requirement?.evidence.length ? (
                     owner.requirement.evidence.map((ref, i) => (

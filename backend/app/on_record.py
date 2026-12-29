@@ -32,6 +32,7 @@ from .domain import (
     RevisionEvent,
     Snapshot,
     SourceMessage,
+    stamp,
 )
 from .scope import Workspace, workspace
 
@@ -529,7 +530,9 @@ async def verify(
         schema_version="1",
         project=Project(id=f"project:{uuid4()}", title=title),
         version=1,
-        revisions=(Revision(version=1, event=event, snapshot=snapshot),),
+        revisions=(
+            Revision(timestamp=stamp(), version=1, event=event, snapshot=snapshot),
+        ),
     )
     metrics.elapsed_ms = int((time.monotonic() - start) * 1000)
     return Verified(

@@ -103,3 +103,11 @@ Run `npm --prefix frontend run e2e -- --grep-invert live` with both servers up f
 Select an open decision and choose **Explore interpretations** in Evidence. This sends the decision, its wording and selected confirmed context to the configured backend provider. **Other interpretation** works without AI. Prefer, set aside or reconsider an option in the inspector. The brief includes current preferences under pending work. Reloading loses in-memory work.
 
 With both servers running, use `npm --prefix frontend run e2e -- --grep-invert live` for local checks. With free quota available, `SPLIT_CASE=Florist npm --prefix frontend run e2e -- --grep "live split Florist"` exercises analysis and generation. Substitute School in both positions for certificates. Each live check consumes quota and checks for multiple options in these specific examples. Fresh captures go to frontend/test-results. See [results and checkpoint screenshots](docs/CP-07-VERIFICATION.md).
+
+## CP-08 Redline
+
+Paste a reply beneath the tree and select **Review reply**. Redact confidential material before submitting. Analysis can send the reply and relevant scope to your configured provider. For numbered answers, use one answer per line and select the version shown with the original clarification questions. If you do not know which list was used, ask for a self-contained answer.
+
+Open **Redline** in the inspector to review material changes, inspect Scope Ripple or choose an earlier revision. Held changes need clarification. **Restore** creates a new version. Reloading or leaving the project loses in-memory work.
+
+For a local check, open Willow Bakery and enter “We choose WhatsApp ordering.” Review the downstream impact and approve or reject. This explicit selection works without a model. Run `npm --prefix frontend run e2e -- --grep-invert live` for offline Chrome regressions. Only with free quota available, `LIVE_REDLINE=1 npm --prefix frontend run e2e -- --grep "live synthetic Redline"` exercises the synthetic florist conversation. Outputs can vary. [Verification and screenshots](docs/CP-08-VERIFICATION.md).

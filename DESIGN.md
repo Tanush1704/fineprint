@@ -28,3 +28,7 @@ Tree and Document share an inline editor and one selected requirement. A pencil 
 ## Split View in the evidence inspector
 
 Grow outlined proposal leaves under the selected decision. A star and text identify a preference. Grey keeps inactive options visible for reconsideration. Keep the existing status palette and use the underlying requirement weight to stabilise branch placement. Reveal one decision at a time or use the global alternatives control. The inspector stacks scope differences and discloses responsibilities, dependencies and follow-ups on demand. Keep keyboard actions and explicit relationship labels available without hover. Show outdated suggestions in history and omit them from current preferences.
+
+## CP-08 Redline
+
+The reply field uses the existing strip below the tree. A version selector appears for numbered answers. The inspector adds Redline alongside Brief and Evidence. It shows the original message, previous wording, proposed passage, review status and a disclosure for direct and potential consequences. Keep the decision label on the parent and the approved choice on its leaf. Use the existing green selection and grey inactive styles with short colour transitions only when motion is allowed. A historical version has a return control, read-only views and explicit restoration as a new revision.

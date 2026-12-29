@@ -117,7 +117,7 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
       {output.summary && <p className="overview">{output.summary}</p>}
       <div className="actions">
         <Clipboard label="Copy brief" text={output.document} />
-        <button disabled={!!draft} onClick={() => edit()}>
+        <button disabled={!!draft || saving} onClick={() => edit()}>
           ＋ Add item
         </button>
         {output.checklist && (
@@ -176,7 +176,7 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
                 <button
                   hidden={s.heading === 'Preferred interpretations'}
                   className="pencil"
-                  disabled={!!draft}
+                  disabled={!!draft || saving}
                   aria-label={'Edit ' + node.label}
                   title="Edit"
                   onClick={() => edit(node)}
@@ -200,6 +200,7 @@ export function Brief({ view, selected, show, draft, change, save, saving, notic
       {output.questions && (
         <section>
           <h3>Clarification questions</h3>
+          <small>Question list v{view.version} · use this version for numbered replies</small>
           <ol>
             {view.questions.map((q) => (
               <li key={q.id}>{q.text}</li>

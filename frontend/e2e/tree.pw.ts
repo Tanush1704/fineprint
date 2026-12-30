@@ -52,9 +52,10 @@ test('workspace', async ({ page }) => {
   await page.getByLabel('Zoom out').click()
   await page.getByLabel('Reset view').click()
   const reset = await world.getAttribute('transform')
-  await page.mouse.move(50, 200)
+  const bounds = (await map.boundingBox())!
+  await page.mouse.move(bounds.x + 50, bounds.y + 40)
   await page.mouse.down()
-  await page.mouse.move(96, 240)
+  await page.mouse.move(bounds.x + 96, bounds.y + 80)
   await page.mouse.up()
   await expect(world).not.toHaveAttribute('transform', reset!)
   await map.press('Home')
@@ -64,7 +65,7 @@ test('workspace', async ({ page }) => {
   await page.mouse.wheel(0, -90)
   await expect(page.locator('output')).not.toHaveText('100%')
   await page.getByText('Original request').click()
-  await expect(page.locator('details div')).toContainText('Willow Bakery')
+  await expect(page.locator('.request div')).toContainText('Willow Bakery')
   const submitted = page.waitForRequest('**/scope/ripple')
   await page.getByText('Hide Scope Ripple').click()
   await page.getByText('Show Scope Ripple').click()
@@ -160,8 +161,11 @@ test('client decisions exclude separate human reviews', async ({ page }) => {
   await page.getByText('Analyse request').click()
   await expect(page.locator('.count')).toHaveText('3 decisions open')
   await expect(page.locator('.review-count')).toHaveText('2 awaiting review')
+  await page.getByLabel('Open inspector').click()
   await expect(page.locator('.decisions .line')).toHaveCount(3)
-  await expect(page.getByText('Needs review').locator('..').locator('.line')).toHaveCount(2)
+  await expect(
+    page.locator('aside').getByText('Needs review').locator('..').locator('.line'),
+  ).toHaveCount(2)
 })
 
 test('expanded request stays in frame after reset and inspection', async ({ page }) => {

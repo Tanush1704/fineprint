@@ -9,6 +9,7 @@ export type Placed = Box & {
   label: string
   textWidth: number
   path: string
+  curve: (from: number, to: number) => string
   branch: boolean
   depth: number
 }
@@ -106,7 +107,7 @@ export function layout(
   const root = index.get(w.root_id)!
   const narrow = width < 580
   const labelMax = narrow
-    ? Math.max(76, Math.min(120, width / 2 - 88))
+    ? Math.max(76, Math.min(152, width / 2 - 54))
     : Math.min(235, width * 0.245)
   function visible(id: string) {
     const n = index.get(id)!
@@ -153,13 +154,13 @@ export function layout(
     weights[side] += p.units
   }
   const nodes: Placed[] = []
-  const base = Math.min(132, Math.max(60, height * 0.2))
+  const base = Math.min(132, Math.max(60, height * 0.18))
   const crown = Math.max(height * (narrow ? 0.7 : 0.765), Math.max(...weights) * 44)
   const bounds = [width * 0.3, width * 0.3]
   let top = -base
   const maxReach = Math.max(0, ...main.map((m) => m.reach))
   const space = Math.max(narrow ? 22 : 52, width / 2 - maxReach - 30)
-  const startX = Math.min(width * 0.225, Math.max(width * 0.15, space))
+  const startX = Math.min(width * 0.26, Math.max(width * 0.15, space))
   const stem = Math.min(14, width * 0.018)
   const trunk = `M-2.8 0 C-2 ${-base * 0.45} ${-stem * 0.25 - 1.2} ${-base * 0.75} -1 ${-base} Q0 ${-base - 1.4} 1 ${-base} C${1.2 - stem * 0.25} ${-base * 0.75} 2 ${-base * 0.45} 2.8 0 Q0 1.6 -2.8 0Z`
   function place(
@@ -175,24 +176,16 @@ export function layout(
     const end = side * x
     const dx = end - parent.x,
       dy = y - parent.y
-    const path =
-      'M' +
-      parent.x +
-      ' ' +
-      parent.y +
-      ' C' +
-      (parent.x + dx * (depth === 1 ? 0.015 : 0.54)) +
-      ' ' +
-      (parent.y + dy * (depth === 1 ? 0.7 : 0.04)) +
-      ' ' +
-      (end - dx * (depth === 1 ? 0.52 : 0.39)) +
-      ' ' +
-      (y - dy * (depth === 1 ? 0.09 : 0.04)) +
-      ' ' +
-      end +
-      ' ' +
-      y
+    // Parent and tip offsets share the same easing as the label anchors.
+    const curve = (from: number, to: number) => {
+      const rise =
+        depth === 1 ? Math.min(86, Math.abs(dx) * 0.35) : Math.min(24, Math.abs(dx) * 0.4)
+      const shoulder = parent.y + dy * (depth === 1 ? 0.83 : 0.36)
+      return `M${parent.x} ${parent.y + from} C${parent.x + dx * 0.08} ${shoulder + from} ${end - dx * 0.42} ${y - rise + to} ${end} ${y + to}`
+    }
+    const path = curve(0, 0)
     nodes.push({
+      curve,
       x: end,
       y,
       w: p.span,
@@ -207,7 +200,7 @@ export function layout(
     })
     const wing = side === 1 ? 1 : 0
     bounds[wing] = Math.max(bounds[wing], x + p.span + 14)
-    top = Math.min(top, y - 24)
+    top = Math.min(top, y - (depth === 1 ? 55 : 32))
     let cursor = y0
     const row = band / p.units
     p.children.forEach((c, i) => {

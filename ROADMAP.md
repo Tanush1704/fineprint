@@ -63,3 +63,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-11.1
 
 [Corrective verification](docs/CP-11.1-VERIFICATION.md) covers compound requests, explicit attribution, review counts, dependency discovery and fitted tree navigation. Deployment remains paused.
+
+## CP-11.2
+
+[Graphite visual review](docs/CP-11.2-VERIFICATION.md). The redesign is isolated on checkpoint/cp-11.2 pending approval. Integration and deployment remain paused.

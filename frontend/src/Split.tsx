@@ -47,11 +47,16 @@ export function Split({ view, parent, busy, error, meter, run, reveal }: Props) 
           </button>
         </>
       )}
-      {limits.map((n) => (
-        <p key={n.id}>
-          {n.requirement?.category} · {n.label}
-        </p>
-      ))}
+      {limits.length > 0 && (
+        <details>
+          <summary>Scope constraints</summary>
+          {limits.map((n) => (
+            <p key={n.id}>
+              {n.requirement?.category} · {n.label}
+            </p>
+          ))}
+        </details>
+      )}
       {eligible && !cached && (
         <button className="ripple" disabled={busy} onClick={() => run('explore', parent.id)}>
           Explore interpretations
@@ -152,10 +157,13 @@ export function Split({ view, parent, busy, error, meter, run, reveal }: Props) 
         </details>
       )}
       {meter && (
-        <small className="meter">
-          {meter.attempts} model call{meter.attempts === 1 ? '' : 's'} · {meter.latency_ms} ms ·{' '}
-          {meter.input_tokens ?? '—'} in / {meter.output_tokens ?? '—'} out
-        </small>
+        <details>
+          <summary>Analysis details</summary>
+          <small className="meter">
+            {meter.attempts} model call{meter.attempts === 1 ? '' : 's'} · {meter.latency_ms} ms ·{' '}
+            {meter.input_tokens ?? '—'} in / {meter.output_tokens ?? '—'} out
+          </small>
+        </details>
       )}
     </section>
   )

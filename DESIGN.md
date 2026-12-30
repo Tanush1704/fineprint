@@ -42,3 +42,7 @@ Keep the original paste form as the entry point. Projects opens an editorial lis
 Keep the desktop tree and brief near 70/30. Give the crown room above the root, soften branch tips and fit using measured text. Pair leaf colour with status symbols, dashed inactive paths and a selection ring. Preserve long wording in accessible names and evidence. Arrow keys move between visible nodes and Home fits the tree. Allow dragging from a leaf without accidentally selecting it.
 
 At 900 CSS pixels and below, switch between Tree and Document and open detail in a dismissible sheet. Keep exact evidence above interpretation controls. Keep questions and reply together, with ranking context on demand. Use a checklist, explicit edit controls and compact print spacing with evidence references.
+
+## CP-11.2 · Graphite / Living Light
+
+For visual review, the graphite screen theme supersedes the ivory workspace. Print remains light. Enter the project through the canvas, open one summary at a time and inspect selected requirements on demand. Use the bottom question and reply controls without opening the brief. A blue path shows interaction or impact, while mint checks, amber questions, coral conflicts and slate proposals communicate status. The layout draws only projected paths and nodes. It never asks for new scope to fill space.

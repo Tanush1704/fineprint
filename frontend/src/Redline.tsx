@@ -10,6 +10,8 @@ export function RedlinePanel({
   error,
   meter,
   focus,
+  timeline,
+  setTimeline,
 }: {
   state: ProjectState
   live: ProjectState
@@ -17,6 +19,8 @@ export function RedlinePanel({
   disabled: boolean
   error: string
   meter?: Meter
+  timeline: boolean
+  setTimeline: (value: boolean) => void
   focus: (id: string) => void
 }) {
   const head = state.revisions.at(-1)!
@@ -32,20 +36,23 @@ export function RedlinePanel({
   return (
     <div className="redline">
       <section>
-        <h3>Revision history</h3>
-        <select
-          aria-label="Revision history"
-          value={state.version}
-          disabled={disabled}
-          onChange={(e) => run('inspect', '', Number(e.target.value))}
+        <details
+          className="versions"
+          open={timeline}
+          onToggle={(event) => setTimeline(event.currentTarget.open)}
         >
+          <summary>Revision history · v{head.version}</summary>
           {[...live.revisions].reverse().map((r) => (
-            <option key={r.version} value={r.version}>
+            <button
+              key={r.version}
+              disabled={disabled}
+              aria-current={r.version === head.version}
+              onClick={() => run('inspect', '', r.version)}
+            >
               v{r.version} · {r.event.reason}
-              {r.version === live.version ? ' (current)' : ''}
-            </option>
+            </button>
           ))}
-        </select>
+        </details>
         <small>
           {head.timestamp
             ? new Date(head.timestamp).toLocaleString()
@@ -88,10 +95,13 @@ export function RedlinePanel({
             ) : null
           })}
         {meter && !historical && (
-          <small>
-            {meter.attempts} call · {meter.latency_ms} ms · {meter.input_tokens ?? '–'} in /{' '}
-            {meter.output_tokens ?? '–'} out
-          </small>
+          <details>
+            <summary>Analysis details</summary>
+            <small>
+              {meter.attempts} call · {meter.latency_ms} ms · {meter.input_tokens ?? '–'} in /{' '}
+              {meter.output_tokens ?? '–'} out
+            </small>
+          </details>
         )}
         {!historical && count > 1 && (
           <button className="ripple" disabled={disabled} onClick={() => run('all')}>
@@ -109,7 +119,7 @@ export function RedlinePanel({
               {l.kind} · {l.outcome}
             </h3>
             {old && (
-              <p>
+              <p className="before">
                 <strong>Before</strong> · {old.claim} ({old.classification})
               </p>
             )}

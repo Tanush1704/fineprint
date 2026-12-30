@@ -179,7 +179,11 @@ test('real IndexedDB draft, pending Redline, options, history, print and backup'
   await expect(p.locator('.redline')).toContainText('Accepted')
   await saved(p)
   await p.reload()
-  await p.getByLabel('Revision history').selectOption('1')
+  await p.locator('.versions summary').click()
+  await p
+    .locator('.versions button')
+    .filter({ hasText: 'v1 ·' })
+    .click()
   await expect(p.locator('.historic')).toBeVisible()
   await menu(p)
   const md = await download(p, 'Download Markdown')
@@ -202,10 +206,12 @@ test('real IndexedDB draft, pending Redline, options, history, print and backup'
 test('library actions, Unicode and deletion isolation', async ({ page: p }) => {
   await start(p)
   await projects(p)
+  await p.getByLabel('Project actions').first().click()
   await b(p, 'Duplicate').click()
   const rows = p.locator('.projectrow')
   await expect(rows).toHaveCount(2)
   p.once('dialog', (d) => d.accept('Café 東京'))
+  await p.getByLabel('Project actions').first().click()
   await rows.first().getByText('Rename').click()
   await expect(rows.first()).toContainText('Café 東京')
   await p.getByLabel('Search projects').fill('café')
@@ -216,6 +222,7 @@ test('library actions, Unicode and deletion isolation', async ({ page: p }) => {
   await menu(p)
   await projects(p)
   p.once('dialog', (d) => d.dismiss())
+  await p.getByLabel('Project actions').first().click()
   await rows.first().getByText('Delete').click()
   await expect(rows).toHaveCount(2)
   p.once('dialog', (d) => d.accept())
@@ -243,6 +250,7 @@ test('two tabs cannot overwrite or resurrect projects', async ({ page: p, contex
   await expect(p.getByLabel('Client reply')).toHaveValue('First tab')
   await projects(p)
   p.once('dialog', (d) => d.accept())
+  await p.getByLabel('Project actions').first().click()
   await b(p, 'Delete').click()
   await expect(p.locator('.projectrow')).toHaveCount(0)
   await other.getByLabel('Client reply').fill('Old tab')
@@ -328,9 +336,13 @@ test('synthetic creation generates a title and recovers folds, evidence and all 
   expect(requests).toBe(1)
 })
 
-test('cold Chrome restart recovers the saved synthetic project', async ({ playwright, baseURL }, info) => {
+test('cold Chrome restart recovers the saved synthetic project', async ({
+  playwright,
+  baseURL,
+}, info) => {
   const profile = info.outputPath('isolated-synthetic-profile')
-  const launch = () => playwright.chromium.launchPersistentContext(profile, { channel: 'chrome', baseURL })
+  const launch = () =>
+    playwright.chromium.launchPersistentContext(profile, { channel: 'chrome', baseURL })
   const first = await launch()
   try {
     const p = await first.newPage()
@@ -356,7 +368,7 @@ test('imported markup remains text in the workspace and Markdown', async ({ page
   await start(p)
   await menu(p)
   const file = await backup(p)
-  file.state.project.id = "synthetic-markup"
+  file.state.project.id = 'synthetic-markup'
   file.state.project.title = '<img src=x onerror="document.title=123">'
   await projects(p)
   await upload(p, JSON.stringify(file))

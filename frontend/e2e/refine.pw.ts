@@ -107,7 +107,11 @@ test('synthetic first visit through review, history, document, export and projec
   await shot(p, 'redline')
   await b(p, 'Approve').click()
   await expect(p.locator('.redline')).toContainText('Accepted')
-  await p.getByLabel('Revision history').selectOption('1')
+  await p.locator('.versions summary').click()
+  await p
+    .locator('.versions button')
+    .filter({ hasText: 'v1 ·' })
+    .click()
   await expect(p.locator('.historic')).toBeVisible()
   await shot(p, 'history')
   await b(p, 'Back to current').click()
@@ -148,13 +152,11 @@ test('live CP10 synthetic client reply from a verified project', async ({ page: 
     },
   }
   await p.goto('/#projects')
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'florist.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(data)),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'florist.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(data)),
+  })
   await expect(p.getByText('Saved locally', { exact: true })).toBeVisible()
   await b(p, 'Copy all').click()
   expect(await p.evaluate(() => navigator.clipboard.readText())).toContain('1.')

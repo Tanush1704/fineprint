@@ -61,6 +61,8 @@ export interface Question {
 }
 
 export interface Redline {
+  readonly question_id?: string | null
+  readonly question_text?: string | null
   readonly id: string
   readonly kind: "Addition" | "Clarification" | "Amendment" | "Removal" | "Exclusion" | "Contradiction" | "Selection"
   readonly target: string

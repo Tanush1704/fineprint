@@ -29,7 +29,9 @@ class Fact:
             or (ref.start <= self.sentence.start and ref.end >= self.sentence.end)
         ):
             return False
-        if not re.search(r"\b" + re.escape(self.phrase) + r"\b", clean(ref.quote)):
+        if not re.search(
+            r"(?<!\w)" + re.escape(self.phrase) + r"(?!\w)", clean(ref.quote)
+        ):
             return False
         claim = clean(item.claim)
         if self.kind in {"deadline", "ambiguity"}:
@@ -42,6 +44,8 @@ class Fact:
                 "feature",
             } and (
                 self.phrase in claim
+                or self.claim.startswith("Possible later:")
+                and claim in {"later", "future", "future scope"}
                 or clean(ref.quote) == self.phrase
                 or any(word in claim for word in self.aliases)
             )
@@ -115,6 +119,32 @@ def parse(source):
         owner = OWNER.fullmatch(text)
         wish = WISH.fullmatch(text)
         unsure = UNSURE.fullmatch(text)
+        if not facts and (opening := OPENING.fullmatch(text)) and not RISK.search(text):
+            style, obj = opening.groups()
+            facts.append(
+                Fact(
+                    "deliverable",
+                    obj,
+                    obj,
+                    sentence,
+                    (
+                        text,
+                        text[text.index(obj) :],
+                        (style + " " if style else "") + obj,
+                    ),
+                )
+            )
+            if style:
+                facts.append(
+                    Fact(
+                        "ambiguity",
+                        style + " design",
+                        style,
+                        sentence,
+                        ("style", "design"),
+                    )
+                )
+            continue
         if facts:
             extra = detail(text, sentence, facts[0].claim)
             if extra:
@@ -264,6 +294,14 @@ def parse(source):
     if not facts or facts[0].kind != "deliverable":
         return []
 
+    if "future" in seen:
+        for possible in (f for f in facts if f.claim.startswith("Possible later: ")):
+            if any(
+                possible.phrase in f.claim
+                for f in facts
+                if f.kind not in {"ambiguity", "deadline"}
+            ):
+                return []
     if "optional" in seen:
         tentative = next(
             f for f in facts if OPTIONAL.fullmatch(clean(f.sentence.quote))
@@ -305,12 +343,12 @@ def parse(source):
 
 # Additional complete-message grammar for briefs with an explicit component list.
 # Every clause must parse before a list or a shared object can be distributed.
-PART = r"(?:home ?page|(?:product |course |service )?catalogue|(?:contact|about|services|pricing|booking|events|courses|portfolio|faq|registration) page|(?:contact|registration|enquiry|booking) form|gallery|dashboard|search page)"
+PART = r"(?:home ?page|(?:product |course |service )?catalogue|(?:contact|about(?: us)?|services|pricing|booking|events|courses|portfolio|faq|registration) page|(?:contact|registration|enquiry|booking) form|gallery|dashboard|search page)"
 COMPONENTS = re.compile(
     r"(?:it|the (?:website|site|portal|app|platform)) (?:should|must) (?:have|include) (.+)"
 )
 DUAL_OWNER = re.compile(
-    r"(i'll|we'll|i will|we will) (provide|supply) (?:the )?(photos|images|videos|copy|text|content),? (?:but|and) (?:you'll|you will) (handle|write|provide|supply) (?:the )?(content|copy|text|photos|images|videos)"
+    r"(i'll|we'll|i will|we will) (provide|supply) (?:the )?(photos|images|videos|copy|text|content|(?:product |course )?photographs),? (?:but|and) (?:you'll|you will) (?:need to )?(handle|write|provide|supply) (?:the )?(content|copy|text|photos|images|videos|(?:product |course )?descriptions)"
 )
 OPTIONAL = re.compile(
     r"(?:we|i) (?:might|may) (?:need|want) (online payments|booking|notifications|registration|a chat feature|a dashboard)(?: later)?"
@@ -324,6 +362,8 @@ BUDGET = re.compile(
 
 
 def detail(text, sentence, obj):
+    if result := clauses(text, sentence):
+        return result
     listing = COMPONENTS.fullmatch(text)
     if listing and text.startswith(("it ", "the " + obj + " ")):
         names = [
@@ -367,6 +407,8 @@ def detail(text, sentence, obj):
                     right.replace("'ll", " will"),
                     "freelancer will " + owners[4] + " " + owners[5],
                     owners[4] + " the " + owners[5],
+                    owners[4] + " " + owners[5],
+                    "you will " + owners[4] + " the " + owners[5],
                 ),
             ),
         ]
@@ -401,3 +443,89 @@ def detail(text, sentence, obj):
             Fact("ambiguity", "Budget " + budget[1], budget[1], sentence, ("budget",))
         ]
     return None
+
+
+# Match complete positive clauses. Never erase a trailing condition or reversal.
+STYLE = r"premium-looking|premium|modern|simple|beautiful|clean|polished|minimal|minimalist|elegant|luxurious|bold|professional|playful|sleek"
+OPENING = re.compile(
+    r"(?:please )?(?:we need|we want|i need|i want|build|create|develop|make) (?:an? )?"
+    rf"(?:({STYLE}) )?"
+    r"(website|site|portfolio|portal|app|dashboard|brochure|poster|catalogue|platform|report|logo)"
+    r"(?: for (?:our|my|the) [a-z]+(?: [a-z]+){0,2})?"
+)
+ACTIVITIES = re.compile(
+    r"(customers|users|visitors|students|members|patients|clients|readers|guests|staff) (?:should be able to|must be able to|can) ([a-z ]+?)"
+    r"(?:,? but (?:we're|i'm|we are|i am) (?:not sure|unsure) how (payments?|delivery|shipping|registration) will work(?: yet)?)?"
+)
+FUTURE = re.compile(
+    r"(?:we|i) (?:might|may) (?:introduce|add|need|want) ([a-z ]+) later(?:,? but (?:we |i )?haven't decided yet)?"
+)
+TIMING = re.compile(
+    r"(?:we'd|we would|i'd|i would) like to (launch|deliver|publish) by (the end of [a-z]+)"
+)
+
+
+def clauses(text, sentence):
+    actions = ACTIVITIES.fullmatch(text)
+    if actions and not RISK.search(actions[2]):
+        items = []
+        for phrase in actions[2].split(" and "):
+            verb = re.sub(r"^(\w+) (?:our|the|my) ", r"\1 ", phrase)
+            if not ACTION.fullmatch(verb):
+                return None
+            items.append(
+                Fact(
+                    "feature",
+                    actions[1] + " can " + verb,
+                    phrase,
+                    sentence,
+                    (
+                        verb,
+                        actions[1] + " can " + phrase,
+                        actions[1] + " should be able to " + phrase,
+                    ),
+                )
+            )
+        if actions[3]:
+            items.append(
+                Fact(
+                    "ambiguity",
+                    actions[3].removesuffix("s") + " method",
+                    actions[3],
+                    sentence,
+                    ("payment" if actions[3].startswith("payment") else actions[3],),
+                )
+            )
+        return "actions", items
+    style = re.fullmatch(
+        r"(?:we|i) want (?:the design|it) to (?:feel|look|be) ([a-z, -]+)", text
+    )
+    if style:
+        words = re.split(r", (?:and )?| and ", style[1])
+        if all(re.fullmatch(STYLE, w) for w in words):
+            return "design", [
+                Fact("ambiguity", style[1] + " design", w, sentence) for w in words
+            ]
+    future = FUTURE.fullmatch(text)
+    if future and not RISK.search(future[1]):
+        parts = future[1].split(" and ")
+        if all(re.fullmatch("[a-z]+(?: [a-z]+){0,2}", x) for x in parts):
+            return "future", [
+                Fact("ambiguity", "Possible later: " + x, x, sentence) for x in parts
+            ]
+    parts = re.split(r",? and ", text)
+    if (
+        len(parts) == 2
+        and (money := BUDGET.fullmatch(parts[0]))
+        and (date := TIMING.fullmatch(parts[1]))
+    ):
+        return "budget", [
+            Fact("ambiguity", "Budget " + money[1], money[1], sentence, ("budget",)),
+            Fact(
+                "deadline",
+                date[1] + " by " + date[2],
+                date[2],
+                sentence,
+                ("launch", "deadline", "timing"),
+            ),
+        ]

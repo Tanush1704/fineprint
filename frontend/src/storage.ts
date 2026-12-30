@@ -12,6 +12,7 @@ export type Prefs = {
   fold: string[] | null
   selected: string | null
   reply: string
+  activeQuestion?: string
   questionVersion: number
 }
 export type Backup = {

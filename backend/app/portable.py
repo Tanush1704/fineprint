@@ -20,6 +20,9 @@ class Preferences(Strict):
     fold: list[str] | None
     selected: str | None
     reply: str = Field(max_length=4000)
+    activeQuestion: str | None = Field(
+        default=None, max_length=512, exclude_if=lambda v: v is None
+    )
     questionVersion: int = Field(ge=0)
 
 

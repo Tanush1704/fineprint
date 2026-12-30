@@ -124,6 +124,12 @@ export function RedlinePanel({
               </p>
             )}
             <p>
+              {l.question_text && (
+                <span>
+                  Asked · {l.question_text}
+                  <br />
+                </span>
+              )}
               {l.kind === 'Removal' ? 'Set aside' : l.category} · {l.verification}
             </p>
             <blockquote>

@@ -475,6 +475,27 @@ async def verify(
             result.classification,
             tuple(result.evidence),
         )
+        if (
+            basis == "unresolved"
+            and category == "ambiguity"
+            and claim.endswith(" design")
+        ):
+            # Retain both exact spans when a later sentence expands a style brief.
+            for existing, req in records.items():
+                if (
+                    req.category == "ambiguity"
+                    and req.origin == "Client"
+                    and req.claim.endswith(" design")
+                ):
+                    parts = dict.fromkeys([*req.claim[:-7].split(" / "), claim[:-7]])
+                    records[existing] = req.model_copy(
+                        update={
+                            "claim": " / ".join(parts) + " design",
+                            "evidence": tuple(dict.fromkeys((*req.evidence, *refs))),
+                        }
+                    )
+                    result.requirement_id = req.id
+                    return
         if key not in records:
             records[key] = Requirement(
                 id=f"req:{len(records) + 1}",
@@ -510,6 +531,7 @@ async def verify(
 
     cited = {}
     matched = set()
+    action_sentences = set()
     for i, item in enumerate(extraction.candidates):
         result, canonical, needs_model = assess(
             source, item, f"candidate:{i + 1}", boundary, groups
@@ -520,6 +542,26 @@ async def verify(
         ):
             continue
         matches = [fact for fact in facts if fact.matches(item)]
+        if matches and all(f.kind in {"ambiguity", "deadline"} for f in matches):
+            # Multi-term wording in one citation can mention several open decisions.
+            for fact in matches:
+                accept_fact(result, fact)
+                matched.add(fact)
+                # Independently verified positive actions may have no model row.
+                # Require the complete source sentence and a matching literal
+                # uncertainty tail. Never use a model gap as an action label.
+                if (
+                    item.anchors[0] == fact.sentence
+                    and (
+                        activities := compound.ACTIVITIES.fullmatch(
+                            compound.clean(fact.sentence.quote)
+                        )
+                    )
+                    and activities[3] == fact.phrase
+                ):
+                    action_sentences.add(fact.sentence)
+                    cited.setdefault(fact.sentence, result.candidate_id)
+            continue
         if len(matches) == 1:
             fact = matches[0]
             accept_fact(result, fact)
@@ -550,20 +592,25 @@ async def verify(
     for j, fact in enumerate(facts):
         if fact in matched or fact.sentence not in cited:
             continue
-        if fact.kind in {
-            "deliverable",
-            "feature",
-            "responsibility",
-            "constraint",
-        } and not any(
-            f.sentence == fact.sentence
-            and f.kind
-            in (
-                {"deliverable", "feature"}
-                if fact.kind in {"deliverable", "feature"}
-                else {fact.kind}
+        if (
+            fact.kind
+            in {
+                "deliverable",
+                "feature",
+                "responsibility",
+                "constraint",
+            }
+            and not (fact.kind == "feature" and fact.sentence in action_sentences)
+            and not any(
+                f.sentence == fact.sentence
+                and f.kind
+                in (
+                    {"deliverable", "feature"}
+                    if fact.kind in {"deliverable", "feature"}
+                    else {fact.kind}
+                )
+                for f in matched
             )
-            for f in matched
         ):
             continue
         fact.sentence.verify({source.id: source})

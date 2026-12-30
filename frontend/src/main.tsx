@@ -97,6 +97,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [review, setReview] = useState(prefs?.review ?? false)
   const [reply, setReply] = useState(prefs?.reply ?? '')
   const [questionVersion, setQuestionVersion] = useState(prefs?.questionVersion ?? 0)
+  const [activeQuestion, setActiveQuestion] = useState(prefs?.activeQuestion)
+  const [feedback, setFeedback] = useState('')
+  const [amending, setAmending] = useState(false)
   const [replyError, setReplyError] = useState('')
   const [usage, setUsage] = useState<Meter>()
   const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
@@ -205,6 +208,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       selected,
       reply,
       questionVersion,
+      activeQuestion,
     }
   const backup = pack(head.state, demo, livePrefs.current!)
   const local = useSave(backup, head.workspace.open_decisions, data.row)
@@ -227,9 +231,12 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const runReply = async (action: ReplyAction, target = '', revision = 0) => {
     if (lock.current) return
     setDrawer(false)
-    setPanel(true)
+    setFeedback('')
+    if (action !== 'analyse' || draft) {
+      setPanel(true)
+      setReview(true)
+    }
     if (action !== 'inspect') setTimeline(false)
-    setReview(true)
     setReplyError('')
     if (draft) {
       setReplyError('Finish your brief edit first.')
@@ -247,6 +254,15 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           version: head.state.version,
           action,
           target,
+          question:
+            action === 'analyse' && question
+              ? {
+                  id: question.id,
+                  requirement_id: question.motivating_ids[0],
+                  text: question.text,
+                  version: head.state.version,
+                }
+              : undefined,
           revision: action === 'analyse' && numbered ? questionVersion : revision,
           text: action === 'analyse' ? reply : '',
         },
@@ -281,13 +297,24 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       if (action === 'analyse') {
         setReply('')
         setQuestionVersion(0)
-      }
+        setAmending(false)
+        const lines = next.state.revisions.at(-1)?.redlines ?? []
+        const same = next.workspace.questions.some((q) => q.id === question?.id)
+        setActiveQuestion(same ? question?.id : undefined)
+        if (lines.length && lines.every((l) => l.question_id && l.outcome !== 'Pending')) {
+          const held = lines.find((l) => l.outcome === 'Held')
+          setFeedback(held?.verification ?? (same ? lines[0].verification : 'Answer saved'))
+          setRipple(null)
+          return
+        }
+      } else if (!historic) setActiveQuestion(undefined)
       if (action === 'restore') setUsage(undefined)
       setReview(true)
       setPanel(true)
       setRipple(null)
-      setBranches(new Set())
       const rev = next.state.revisions.at(-1)!
+      if (rev.redlines?.length && rev.redlines.every((l) => l.question_id)) return
+      setBranches(new Set())
       const id =
         rev.redlines?.find((l) => l.id === target)?.target ??
         rev.redlines?.[0]?.target ??
@@ -300,6 +327,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
         setUnfold(null)
       }
     } catch (e) {
+      setPanel(true)
+      setReview(true)
       setReplyError(message(e))
     } finally {
       lock.current = false
@@ -380,11 +409,26 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     setFilter(null)
     railToggle.current?.focus()
   }
-  const [step, setStep] = useState(0)
+  const step = Math.max(
+    0,
+    view.questions.findIndex((q) => q.id === activeQuestion),
+  )
+  const complete =
+    !archive &&
+    !view.partial &&
+    !pending &&
+    !view.open_decisions &&
+    !reviewCount &&
+    !changes.some((l) => l.outcome === 'Held')
+  const navigateQuestion = (index: number) => {
+    setFeedback('')
+    setWhy(false)
+    setActiveQuestion(view.questions[index]?.id)
+  }
   const [filter, setFilter] = useState<number | null>(null)
   useEffect(() => {
     setPreview(null)
-    setStep(0)
+
     setFilter(null)
     setWhy(false)
   }, [view])
@@ -804,7 +848,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <button
                     aria-label="Previous question"
                     disabled={!step}
-                    onClick={() => setStep(step - 1)}
+                    onClick={() => navigateQuestion(step - 1)}
                   >
                     <ChevronLeft size={16} />
                   </button>
@@ -814,18 +858,33 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <button
                     aria-label="Next question"
                     disabled={step >= view.questions.length - 1}
-                    onClick={() => setStep(step + 1)}
+                    onClick={() => navigateQuestion(step + 1)}
                   >
                     <ChevronRight size={16} />
                   </button>
                 </div>
               )}
-              <span>
-                {question?.text ??
-                  (view.partial
-                    ? 'Review the original request first.'
-                    : 'No client questions are ready.')}
+              <span aria-live="polite">
+                {pending ? (
+                  <strong>Review pending · </strong>
+                ) : feedback && !archive ? (
+                  <strong>{feedback} · </strong>
+                ) : null}
+                {complete
+                  ? 'All decisions resolved'
+                  : (question?.text ??
+                    (view.partial
+                      ? 'Review the original request first.'
+                      : 'No client questions are ready.'))}
               </span>
+              {complete && (
+                <>
+                  <button onClick={() => switchView(true)}>Review brief</button>
+                  {!amending && !reply && (
+                    <button onClick={() => setAmending(true)}>New client reply</button>
+                  )}
+                </>
+              )}
               {question && (
                 <>
                   <button className="why" aria-expanded={why} onClick={() => setWhy(!why)}>
@@ -868,56 +927,58 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
               </p>
             )}
 
-            <div className="reply">
-              {archive ? (
-                panel && review ? (
-                  <small>Viewing revision {state.version} · Read only</small>
+            {(!complete || amending || reply) && (
+              <div className="reply">
+                {archive ? (
+                  panel && review ? (
+                    <small>Viewing revision {state.version} · Read only</small>
+                  ) : (
+                    <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
+                      Restore v{state.version} as new
+                    </button>
+                  )
                 ) : (
-                  <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
-                    Restore v{state.version} as new
-                  </button>
-                )
-              ) : (
-                <>
-                  <div className="replyfield">
-                    <textarea
-                      aria-label="Client reply"
-                      rows={numbered ? 3 : 1}
-                      disabled={busy || saving}
-                      maxLength={4000}
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      placeholder="Paste a client reply…"
-                      title="Review sends the reply and relevant scope to your configured provider. Redact sensitive text."
-                    />
-                    {numbered && (
-                      <select
-                        aria-label="Original question version"
-                        value={questionVersion}
-                        disabled={busy}
-                        onChange={(e) => setQuestionVersion(Number(e.target.value))}
-                      >
-                        <option value={0}>Which question list?</option>
-                        {state.revisions.map((r) => (
-                          <option key={r.version} value={r.version}>
-                            v{r.version} · {r.event.reason}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <button
-                    disabled={busy || saving || (!pending && !reply.trim())}
-                    onClick={() =>
-                      pending ? (setReview(true), setPanel(true)) : runReply('analyse')
-                    }
-                  >
-                    <Icon name="send" />
-                    {busy ? 'Working…' : pending ? 'Review changes' : 'Review reply'}
-                  </button>
-                </>
-              )}
-            </div>
+                  <>
+                    <div className="replyfield">
+                      <textarea
+                        aria-label="Client reply"
+                        rows={numbered ? 3 : 1}
+                        disabled={busy || saving}
+                        maxLength={4000}
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        placeholder="Paste a client reply…"
+                        title="Review sends the reply and relevant scope to your configured provider. Redact sensitive text."
+                      />
+                      {numbered && (
+                        <select
+                          aria-label="Original question version"
+                          value={questionVersion}
+                          disabled={busy}
+                          onChange={(e) => setQuestionVersion(Number(e.target.value))}
+                        >
+                          <option value={0}>Which question list?</option>
+                          {state.revisions.map((r) => (
+                            <option key={r.version} value={r.version}>
+                              v{r.version} · {r.event.reason}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    <button
+                      disabled={busy || saving || (!pending && !reply.trim())}
+                      onClick={() =>
+                        pending ? (setReview(true), setPanel(true)) : runReply('analyse')
+                      }
+                    >
+                      <Icon name="send" />
+                      {busy ? 'Working…' : pending ? 'Review changes' : 'Review reply'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

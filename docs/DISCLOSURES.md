@@ -62,3 +62,7 @@ Codex assisted with the React and CSS redesign, SVG geometry, browser automation
 ## CP-11.3
 
 Codex assisted with frontend implementation, browser interaction tests, captures and review notes. No new dependencies. One Groq analysis of the supplied jewellery request was reused locally for viewport checks. Client text, private captures and provider payloads are excluded from Git. The published screenshots and recording use synthetic data. See [verification](CP-11.3-VERIFICATION.md).
+
+## CP-11.4
+
+Codex assisted with verification grammar, question ranking, contextual replies, queue UI, regression tests and documentation. Two fresh Groq extractions of the supplied request and local replays were used. Test answers were scripted. No new libraries or external services. See [verification](CP-11.4-VERIFICATION.md).

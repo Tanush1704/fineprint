@@ -59,3 +59,7 @@ The [CP-03 synthetic evaluation](docs/CP-03-VERIFICATION.md) confirmed 8 of 12 s
 ## CP-11
 
 [Local reliability, security and evaluation](docs/CP-11-VERIFICATION.md) recorded. Recall and independent human evaluation targets remain open. Public deployment requires the gateway and quota controls in the security checklist. Await approval before CP-12.
+
+## CP-11.1
+
+[Corrective verification](docs/CP-11.1-VERIFICATION.md) covers compound requests, explicit attribution, review counts, dependency discovery and fitted tree navigation. Deployment remains paused.

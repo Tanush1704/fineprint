@@ -24,6 +24,7 @@ from .analysis import (
     locate,
 )
 from .domain import (
+    Dependency,
     Evidence,
     Project,
     ProjectState,
@@ -481,9 +482,11 @@ async def verify(
                 claim=claim,
                 classification=result.classification,
                 origin="Client"
-                if confirmed or result.classification == "Conflict"
+                if confirmed
+                or result.classification == "Conflict"
+                or basis == "unresolved"
                 else "AI",
-                lifecycle="Active" if active else "Proposed",
+                lifecycle="Active" if active or basis == "unresolved" else "Proposed",
                 review="Approved" if confirmed else "Pending",
                 evidence=refs,
                 parent_id=None,
@@ -526,7 +529,15 @@ async def verify(
             ref = item.anchors[0]
             if (
                 item.basis == "explicit"
-                and fact.kind in {"feature", "deliverable", "deadline", "ambiguity"}
+                and fact.kind
+                in {
+                    "feature",
+                    "deliverable",
+                    "deadline",
+                    "ambiguity",
+                    "constraint",
+                    "responsibility",
+                }
                 and ref.start <= fact.sentence.start
                 and ref.end >= fact.sentence.end
             ):
@@ -539,8 +550,19 @@ async def verify(
     for j, fact in enumerate(facts):
         if fact in matched or fact.sentence not in cited:
             continue
-        if fact.kind in {"deliverable", "feature"} and not any(
-            f.sentence == fact.sentence and f.kind in {"deliverable", "feature"}
+        if fact.kind in {
+            "deliverable",
+            "feature",
+            "responsibility",
+            "constraint",
+        } and not any(
+            f.sentence == fact.sentence
+            and f.kind
+            in (
+                {"deliverable", "feature"}
+                if fact.kind in {"deliverable", "feature"}
+                else {fact.kind}
+            )
             for f in matched
         ):
             continue
@@ -554,10 +576,37 @@ async def verify(
         accept_fact(result, fact)
         outcomes.append(result)
     await advisory(provider, source, pending, metrics)
+    # Only named components and actions explicitly attached to the main
+    # deliverable. Adjacency and shared vocabulary alone are not prerequisites.
+    dependencies = []
+    reqs = tuple(records.values())
+    if facts and any(
+        compound.COMPONENTS.fullmatch(compound.clean(f.sentence.quote)) for f in facts
+    ):
+        parent = next(
+            (
+                r
+                for r in reqs
+                if r.classification == "Confirmed"
+                and r.category == "deliverable"
+                and r.claim == facts[0].claim
+            ),
+            None,
+        )
+        if parent:
+            for child in reqs:
+                if (
+                    child.id != parent.id
+                    and child.classification == "Confirmed"
+                    and child.category in {"deliverable", "feature", "constraint"}
+                ):
+                    dependencies.append(
+                        Dependency(requirement_id=child.id, prerequisite_id=parent.id)
+                    )
     snapshot = Snapshot(
         sources=(source,),
         requirements=tuple(records.values()),
-        dependencies=(),
+        dependencies=tuple(dependencies),
         groups=(),
         alternatives=(),
         questions=(),

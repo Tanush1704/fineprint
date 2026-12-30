@@ -141,11 +141,17 @@ export function Tree({
     const fold = manualFold ?? initialFold(view, size.w < 580)
     const arrange = () => layout(view, size.w, size.h, measure, fold, alternatives, branches)
     let scene = arrange()
-    while (!manualFold && (scene.width * 0.8 > size.w - 12 || scene.height * 0.8 > size.h - 16)) {
+    const readable = size.w < 580 ? 0.8 : 0.71
+    while (
+      !manualFold &&
+      (scene.width * readable > size.w - 12 || scene.height * readable > size.h - 16)
+    ) {
       const branches = scene.nodes.filter((p) => p.branch && !fold.has(p.node.id))
       if (!branches.length) break
       const deepest = Math.max(...branches.map((p) => p.depth))
-      for (const p of branches) if (p.depth === deepest) fold.add(p.node.id)
+      // Keep as much of the crown visible as possible when the request opens.
+      const branch = branches.filter((p) => p.depth === deepest).at(-1)!
+      fold.add(branch.node.id)
       scene = arrange()
     }
     return { scene, fold }
@@ -179,9 +185,7 @@ export function Tree({
       return
     }
     revealed.current = reveal
-    if (fit < 0.77)
-      setCamera({ k: 1, x: size.w / 2 - p.x - (p.side * p.w) / 2, y: size.h / 2 - p.y })
-    else setCamera(null)
+    setCamera(null)
   }, [selected, reveal, scene, index, fold, fit, size, unfold, setAlternatives])
   const zoom = (factor: number, x = size.w / 2, y = size.h / 2) => {
     const k = limit(cam.k * factor)
@@ -453,7 +457,7 @@ export function Tree({
           <p className="empty">No scope items to display. Try a more specific request.</p>
         )}
         <div className="zoom">
-          <button title="Reset view" aria-label="Reset view" onClick={() => setCamera(home(1))}>
+          <button title="Reset view" aria-label="Reset view" onClick={() => setCamera(null)}>
             <Icon name="reset" />
           </button>
           <button aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>

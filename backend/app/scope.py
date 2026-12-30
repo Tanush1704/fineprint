@@ -397,6 +397,15 @@ def prompt_for(r):
         if r.category == "deadline" and re.search(r"\d", trigger):
             # A concrete date awaiting human review is not an unanswered question.
             return None
+        if trigger.startswith("budget "):
+            return f"Is “{label}” a target or a firm spending limit?"
+        tentative = re.fullmatch(
+            r"(?:we|i) (?:might|may) (?:need|want) (.+?)(?: later)?", trigger
+        )
+        if tentative:
+            return (
+                f"Should we include {tentative[1]} at launch, defer it or leave it out?"
+            )
         if trigger == "easy to use" or trigger == "intuitive":
             return "Which tasks should feel easiest for users?"
         if any(
@@ -579,12 +588,46 @@ def area(r):
 
 def display_label(r):
     label = r.claim
+    if r.classification == "Unclear" and r.origin == "Client":
+        possible = re.fullmatch(
+            r"(?:we|i) (?:might|may) (?:need|want) (.+?)(?: later)?", key(label)
+        )
+        if possible:
+            label = possible[1] + " (possible)"
     if r.classification == "Confirmed":
+        if r.category == "deliverable":
+            item = re.fullmatch(
+                r"add (?:an? )?([a-z ]+ (?:form|page|dashboard|portal)) instead[.]?",
+                label,
+                re.IGNORECASE,
+            )
+            if item:
+                label = item[1]
+        if r.category == "deadline":
+            label = re.sub(
+                r"^the (launch|delivery|release) date is ",
+                r"\1 · ",
+                label,
+                flags=re.IGNORECASE,
+            )
         if r.category == "feature":
+            label = re.sub(r"^let['’]s use (?:a )?", "", label, flags=re.IGNORECASE)
+            label = re.sub(
+                r"^(?:actually, )?(?:we['’]ve|we have|i['’]ve|i have) decided to (accept|include|support|add) ",
+                r"\1 ",
+                label,
+                flags=re.IGNORECASE,
+            )
             label = re.sub(r"^[a-z]+ can ", "", label)
         if r.category == "responsibility":
             label = re.sub(
-                r"^(we|i|the client) will (provide|supply) (?:the )?",
+                r"^(?:i|we)(?:['’]ll| will) ",
+                "client will ",
+                label,
+                flags=re.IGNORECASE,
+            )
+            label = re.sub(
+                r"^(we|i|client|the client) will (provide|supply) (?:the )?",
                 "Client supplies ",
                 label,
             )

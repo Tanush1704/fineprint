@@ -50,3 +50,7 @@ Codex assisted with browser auditing, comparison to the supplied Willow referenc
 ## CP-11
 
 Codex assisted with code review, server guards, AI instructions, regression tests, synthetic examples, manual scoring, browser verification and documentation. Groq hosted openai/gpt-oss-120b for bounded evaluation. React, Vite, TypeScript, FastAPI, Pydantic, httpx, Uvicorn, Playwright, Vitest and pytest remain in use. npm audit and a temporary pip-audit installation checked dependencies. No new runtime package. No human research or individual contribution claims. [Results and limitations](CP-11-VERIFICATION.md).
+
+## CP-11.1
+
+Codex investigated manual review screenshots and two supplied follow-ups, developed bounded evidence and reply rules, updated tree fitting, and ran regression and fresh local Chrome checks with Groq. No new runtime dependencies. Client material was excluded from the committed tests and documentation. [Verification](CP-11.1-VERIFICATION.md).

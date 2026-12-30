@@ -6,6 +6,17 @@ export type Section = { heading: string; rows: Row[]; pending?: boolean }
 const line = (s: string) => s.replace(/\s+/gu, ' ').trim()
 const numbered = (items: string[]) => items.map((t, i) => `${i + 1}. ${line(t)}`).join('\n')
 
+export function reviewItems(view: Workspace) {
+  const open = new Set(view.decisions.flatMap((d) => d.requirement_ids))
+  return view.nodes.filter(
+    (n) =>
+      n.available &&
+      n.requirement &&
+      n.requirement.classification !== 'Confirmed' &&
+      !open.has(n.id),
+  )
+}
+
 export function brief(view: Workspace) {
   const index = indexTree(view)
   const confirmed = view.nodes.filter(
@@ -29,7 +40,10 @@ export function brief(view: Workspace) {
       ? categories[r.category]
       : 'Other confirmed scope'
     let text = line(r.claim)
+    if (r.category === 'deliverable')
+      text = text.replace(/^add (?:an? )?([a-z ]+ (?:form|page|dashboard|portal)) instead[.]?$/i, '$1')
     if (r.category === 'responsibility') {
+      text = text.replace(/^(we|i)['’]ll /i, 'Client will ')
       if (/^(?:the )?freelancer will /i.test(text)) heading = 'Freelancer responsibilities'
       else if (/^(?:we|i|(?:the )?client) will /i.test(text)) {
         heading = 'Client responsibilities'
@@ -56,7 +70,6 @@ export function brief(view: Workspace) {
     const rows = grouped.get(heading)
     if (rows) sections.push({ heading, rows })
   }
-  const open = new Set(view.decisions.flatMap((d) => d.requirement_ids))
   const decisions = view.decisions.map((d) => {
     const node = index.get(d.requirement_ids[0])!
     const repeated = view.decisions.some(
@@ -64,15 +77,7 @@ export function brief(view: Workspace) {
     )
     return { node, text: line(repeated ? d.text : node.requirement!.claim) }
   })
-  const review = view.nodes
-    .filter(
-      (n) =>
-        n.available &&
-        n.requirement &&
-        n.requirement.classification !== 'Confirmed' &&
-        !open.has(n.id),
-    )
-    .map((node) => ({ node, text: line(node.requirement!.claim) }))
+  const review = reviewItems(view).map((node) => ({ node, text: line(node.requirement!.claim) }))
   if (decisions.length) sections.push({ heading: 'Open decisions', rows: decisions, pending: true })
   if (review.length) sections.push({ heading: 'Needs review', rows: review, pending: true })
   const affected = view.nodes
@@ -103,6 +108,7 @@ export function brief(view: Workspace) {
     total && total + ' confirmed deliverable' + (total === 1 ? '' : 's'),
     capabilities &&
       capabilities + ' confirmed ' + (capabilities === 1 ? 'capability' : 'capabilities'),
+    review.length && review.length + ' awaiting review',
     decisions.length && decisions.length + ' open decision' + (decisions.length === 1 ? '' : 's'),
   ]
     .filter(Boolean)

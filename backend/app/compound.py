@@ -7,7 +7,9 @@ from .domain import Evidence
 
 
 def clean(text):
-    return " ".join(text.lower().replace("’", "'").split()).rstrip(".")
+    return " ".join(text.lower().replace("’", "'").replace("‑", "-").split()).rstrip(
+        "."
+    )
 
 
 @dataclass(frozen=True)
@@ -45,13 +47,25 @@ class Fact:
             )
         return (
             item.basis == "explicit"
-            and item.kind == self.kind
+            and (
+                item.kind == self.kind
+                or (
+                    ref == self.sentence
+                    and item.kind == "feature"
+                    and (
+                        self.kind == "constraint"
+                        and QUALITY.fullmatch(clean(ref.quote))
+                        or self.kind == "deliverable"
+                        and COMPONENTS.fullmatch(clean(ref.quote))
+                    )
+                )
+            )
             and claim in (self.phrase, self.claim, *self.aliases)
         )
 
 
 INTRO = re.compile(
-    r"(?:please )?(?:we need|we want|build|create|develop|make) (?:an? )?"
+    r"(?:please )?(?:we need|we want|i need|i want|build|create|develop|make) (?:an? )?"
     r"(?:(modern|simple|beautiful|clean|polished) )?"
     r"(website|site|portal|dashboard|mobile app|app|store|catalogue|platform)"
     r"(?: for (?:our|my|the) ([a-z]+(?: [a-z]+)?))?"
@@ -101,6 +115,15 @@ def parse(source):
         owner = OWNER.fullmatch(text)
         wish = WISH.fullmatch(text)
         unsure = UNSURE.fullmatch(text)
+        if facts:
+            extra = detail(text, sentence, facts[0].claim)
+            if extra:
+                key, values = extra
+                if key in seen:
+                    return []
+                seen.add(key)
+                facts.extend(values)
+                continue
         if not unsure and RISK.search(text.replace("would like it to be", "")):
             return []
         if intro and not facts:
@@ -116,6 +139,12 @@ def parse(source):
                     sentence,
                     (
                         core,
+                        re.sub(
+                            r" for (?:our|my|the) ", " for ", core[core.index(styled) :]
+                        ),
+                        re.sub(
+                            r" for (?:our|my|the) ", " for ", core[core.index(obj) :]
+                        ),
                         text,
                         styled,
                         text[text.index(styled) :],
@@ -140,6 +169,41 @@ def parse(source):
                         ("style", "design"),
                     )
                 )
+            shared = re.fullmatch(
+                r"(browse|view|search|compare) and (order|buy|reserve|book|download) ([a-z]+)( online)?",
+                actions,
+            )
+            if shared:
+                # The first verb shares its object with the second. Only the
+                # complete coordinated quotation establishes both actions.
+                first = shared[1] + " " + shared[3]
+                second = shared[2] + " " + shared[3] + (shared[4] or "")
+                facts.extend(
+                    [
+                        Fact(
+                            "feature",
+                            actor + " can " + first,
+                            actions,
+                            sentence,
+                            (
+                                first,
+                                actor + " can " + actions,
+                                actor + " can " + first + (shared[4] or ""),
+                                first + (shared[4] or ""),
+                                shared[1],
+                                actor + " can " + shared[1],
+                            ),
+                        ),
+                        Fact(
+                            "feature",
+                            actor + " can " + second,
+                            second,
+                            sentence,
+                            (second,),
+                        ),
+                    ]
+                )
+                continue
             for index, action in enumerate(actions.split(" and ")):
                 if not ACTION.fullmatch(action):
                     return []
@@ -200,6 +264,17 @@ def parse(source):
     if not facts or facts[0].kind != "deliverable":
         return []
 
+    if "optional" in seen:
+        tentative = next(
+            f for f in facts if OPTIONAL.fullmatch(clean(f.sentence.quote))
+        )
+        if any(
+            set(tentative.phrase.split()) & set(f.claim.split()) - {"a", "online"}
+            for f in facts
+            if f != tentative
+        ):
+            return []
+
     # A separately uncertain activity can qualify a previous commitment.
     def subjects(phrase):
         return {
@@ -226,3 +301,103 @@ def parse(source):
             ):
                 return []
     return facts
+
+
+# Additional complete-message grammar for briefs with an explicit component list.
+# Every clause must parse before a list or a shared object can be distributed.
+PART = r"(?:home ?page|(?:product |course |service )?catalogue|(?:contact|about|services|pricing|booking|events|courses|portfolio|faq|registration) page|(?:contact|registration|enquiry|booking) form|gallery|dashboard|search page)"
+COMPONENTS = re.compile(
+    r"(?:it|the (?:website|site|portal|app|platform)) (?:should|must) (?:have|include) (.+)"
+)
+DUAL_OWNER = re.compile(
+    r"(i'll|we'll|i will|we will) (provide|supply) (?:the )?(photos|images|videos|copy|text|content),? (?:but|and) (?:you'll|you will) (handle|write|provide|supply) (?:the )?(content|copy|text|photos|images|videos)"
+)
+OPTIONAL = re.compile(
+    r"(?:we|i) (?:might|may) (?:need|want) (online payments|booking|notifications|registration|a chat feature|a dashboard)(?: later)?"
+)
+QUALITY = re.compile(
+    r"(?:it|the (website|site|portal|app|platform)) (?:should|must) be (mobile-friendly|responsive|accessible)(?: and ready (as soon as possible|soon|quickly|asap))?"
+)
+BUDGET = re.compile(
+    r"(?:our|my|the) budget is ((?:around|about|approximately|roughly) (?:[₹$£€]|inr |usd )\d+(?:,\d{3})*)"
+)
+
+
+def detail(text, sentence, obj):
+    listing = COMPONENTS.fullmatch(text)
+    if listing and text.startswith(("it ", "the " + obj + " ")):
+        names = [
+            re.sub(r"^an? ", "", x) for x in re.split(r", (?:and )?| and ", listing[1])
+        ]
+        if (
+            not 1 <= len(names) <= 10
+            or not all(re.fullmatch(PART, x) for x in names)
+            or len(set(names)) != len(names)
+        ):
+            return None
+        return "components", [
+            Fact("deliverable", x, x, sentence, ("a " + x,)) for x in names
+        ]
+    owners = DUAL_OWNER.fullmatch(text)
+    if (
+        owners
+        and owners[3] != owners[5]
+        and not {owners[3], owners[5]} <= {"content", "copy", "text"}
+        and not {owners[3], owners[5]} <= {"photos", "images"}
+    ):
+        left, right = re.split(r",? (?:but|and) ", text)
+        return "owner", [
+            Fact(
+                "responsibility",
+                "client will " + owners[2] + " the " + owners[3],
+                left,
+                sentence,
+                (
+                    left.replace("'ll", " will"),
+                    "client will " + owners[2] + " " + owners[3],
+                    owners[2] + " the " + owners[3],
+                ),
+            ),
+            Fact(
+                "responsibility",
+                "freelancer will " + owners[4] + " the " + owners[5],
+                right,
+                sentence,
+                (
+                    right.replace("'ll", " will"),
+                    "freelancer will " + owners[4] + " " + owners[5],
+                    owners[4] + " the " + owners[5],
+                ),
+            ),
+        ]
+    optional = OPTIONAL.fullmatch(text)
+    if optional:
+        return "optional", [Fact("ambiguity", text, optional[1], sentence)]
+    quality = QUALITY.fullmatch(text)
+    if quality and quality[1] in {None, obj}:
+        values = [
+            Fact(
+                "constraint",
+                quality[2],
+                quality[2],
+                sentence,
+                (text.split(" and ready ")[0],),
+            )
+        ]
+        if quality[3]:
+            values.append(
+                Fact(
+                    "deadline",
+                    "Launch deadline",
+                    quality[3],
+                    sentence,
+                    ("timing", "deadline"),
+                )
+            )
+        return "wish", values
+    budget = BUDGET.fullmatch(text)
+    if budget:
+        return "budget", [
+            Fact("ambiguity", "Budget " + budget[1], budget[1], sentence, ("budget",))
+        ]
+    return None

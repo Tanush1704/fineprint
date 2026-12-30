@@ -12,3 +12,10 @@ Return three arrays, empty only when there are no such facts.
 - missing_decisions: kind missing and basis gap for an explicitly undecided
   option only. Use just its subject as claim. Never invent missing details.
 No extra commentary. Up to 24 items overall.
+For a list of pages or components, emit each named item as its own explicit
+deliverable using just its noun phrase. For two verbs sharing one object,
+repeat the object in both claims. Separate each party's responsibility and
+copy the actor and verb literally. Keep a mobile or accessibility requirement
+as a constraint. Emit an approximate budget once with the qualifier intact.
+Future possibilities are speculative, never explicit. Quote the entire
+possibility as its claim. Never turn payment possibilities into implementation.

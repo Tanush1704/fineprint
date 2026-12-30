@@ -74,3 +74,14 @@ test('a preference stays pending and disappears from copy when stale', () => {
   expect(display(false).checklist).toEqual(brief(original).checklist)
   expect(display(true).document).toEqual(brief(original).document)
 })
+
+test('a reviewed replacement appears as the deliverable in the checklist', () => {
+  const output = brief(example('deliverable', 'Add a visitor registration form instead.'))
+  expect(output.checklist).toContain('visitor registration form')
+  expect(output.checklist).not.toContain('instead')
+})
+test('first-person ownership in a client reply is attributed to the client', () => {
+  const output = brief(example('responsibility', "I'll provide the artwork."))
+  expect(output.document).toContain('Client responsibilities')
+  expect(output.document).toContain('Client will provide the artwork.')
+})

@@ -159,6 +159,32 @@ test('client decisions exclude separate human reviews', async ({ page }) => {
   await page.getByLabel('Client request').fill('Synthetic review grouping')
   await page.getByText('Analyse request').click()
   await expect(page.locator('.count')).toHaveText('3 decisions open')
+  await expect(page.locator('.review-count')).toHaveText('2 awaiting review')
   await expect(page.locator('.decisions .line')).toHaveCount(3)
   await expect(page.getByText('Needs review').locator('..').locator('.line')).toHaveCount(2)
+})
+
+test('expanded request stays in frame after reset and inspection', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/')
+  await page.getByText('Willow Bakery', { exact: true }).click()
+  await page.locator('.request summary').click()
+  await page.getByLabel('Zoom in').click()
+  await page.getByLabel('Reset view').click()
+  const clipped = () =>
+    page.locator('.map').evaluate((svg) => {
+      const frame = svg.getBoundingClientRect()
+      return [...svg.querySelectorAll('.label,.root-label,.limb,.trunk')].filter((e) => {
+        const r = e.getBoundingClientRect()
+        return (
+          r.top < frame.top ||
+          r.bottom > frame.bottom ||
+          r.left < frame.left ||
+          r.right > frame.right
+        )
+      }).length
+    })
+  await expect.poll(clipped).toBe(0)
+  await page.locator('.sprig [aria-pressed]').first().click()
+  await expect.poll(clipped).toBe(0)
 })

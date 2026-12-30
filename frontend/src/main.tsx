@@ -1,3 +1,4 @@
+import { reviewItems } from './brief'
 import { Projects } from './Projects'
 import { ExportMenu } from './ExportMenu'
 import { useSave } from './useSave'
@@ -79,6 +80,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [replyError, setReplyError] = useState('')
   const [usage, setUsage] = useState<Meter>()
   const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
+  const reviewCount = useMemo(() => reviewItems(view).length, [view])
   const changes = state.revisions.at(-1)!.redlines ?? []
   const pending = changes.some((l) => l.outcome === 'Pending')
   const [full, setFull] = useState(prefs?.full ?? false)
@@ -475,6 +477,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
         <span className="count" aria-live="polite" aria-atomic="true">
           {view.open_decisions} {view.open_decisions === 1 ? 'decision' : 'decisions'} open
         </span>
+        {reviewCount > 0 && <small className="review-count">{reviewCount} awaiting review</small>}
         {demo && <span className="demo">Synthetic demo</span>}
         {local.status === 'Saved locally' || local.status === 'Saving…' ? (
           <small className="savestate">{local.status}</small>
@@ -720,7 +723,17 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                       {current.requirement.origin === 'Freelancer'
                         ? 'Freelancer proposal'
                         : current.requirement.origin === 'AI'
-                          ? 'AI suggestion'
+                          ? current.requirement.evidence.some(
+                              (e) =>
+                                e.quote.trim() === current.requirement!.claim.trim() &&
+                                state.revisions
+                                  .at(-1)!
+                                  .snapshot.sources.some(
+                                    (s) => s.id === e.source_id && s.origin === 'Client',
+                                  ),
+                            )
+                            ? 'Client wording · Interpretation unverified'
+                            : 'AI interpretation · Unverified'
                           : current.requirement.classification === 'Confirmed'
                             ? 'Confirmed by client'
                             : 'Client wording'}{' '}
@@ -763,7 +776,12 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                       <div key={i}>
                         <blockquote>{ref.quote}</blockquote>
                         <small>
-                          Client message · Revision{' '}
+                          {
+                            state.revisions
+                              .at(-1)!
+                              .snapshot.sources.find((s) => s.id === ref.source_id)?.origin
+                          }{' '}
+                          message · Revision{' '}
                           {
                             state.revisions.find((r) =>
                               r.snapshot.sources.some((s) => s.id === ref.source_id),
@@ -801,7 +819,14 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   )}
                   {state.revisions.at(-1)!.snapshot.sources.map((source) => (
                     <details className="history" key={source.id}>
-                      <summary>Full message · {source.origin}</summary>
+                      <summary>
+                        Full message · {source.origin} · v
+                        {
+                          state.revisions.find((r) =>
+                            r.snapshot.sources.some((s) => s.id === source.id),
+                          )?.version
+                        }
+                      </summary>
                       <p>{source.text}</p>
                     </details>
                   ))}

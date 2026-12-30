@@ -1584,3 +1584,13 @@ button[hidden] {
     padding: 0;
   }
 }
+.review-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .review-count {
+    order: 4;
+    font-size: 11px;
+  }
+}

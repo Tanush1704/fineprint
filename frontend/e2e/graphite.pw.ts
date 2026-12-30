@@ -24,7 +24,7 @@ test('Graphite disclosure, lift, filtering, questions and timeline', async ({
   await p.goto('/')
   await b('Willow Bakery').click()
   await expect(p.locator('aside')).toHaveCount(0)
-  const tabs = p.locator('.summary button')
+  const tabs = p.locator('.summary .groupHead')
   await expect(tabs.locator('strong')).toHaveText(['4', '5', '0'])
   await expect(p.locator('.summary [aria-expanded=true]')).toHaveCount(0)
   await p.mouse.move(1, 1)
@@ -44,7 +44,24 @@ test('Graphite disclosure, lift, filtering, questions and timeline', async ({
   await expect(p.locator('.picked')).toHaveCount(1)
   await p.mouse.move(1, 1)
   await expect(p.locator('.trunk')).toHaveClass(/lit/)
-  await expect.poll(y).toBeLessThan(hovered)
+  // Inspector opening changes the camera. Compare the selected and resting
+  // endpoint in SVG coordinates rather than across different viewport sizes.
+  expect(hovered).toBeLessThan(resting)
+  await expect
+    .poll(() =>
+      p.evaluate(() => {
+        const i = [...document.querySelectorAll('.sprig')].findIndex((n) =>
+          n.classList.contains('picked'),
+        )
+        const hit = document.querySelectorAll<SVGPathElement>('.hit')[i]
+        const limb = document.querySelectorAll<SVGPathElement>('.limb')[i]
+        return (
+          hit.getPointAtLength(hit.getTotalLength()).y -
+          limb.getPointAtLength(limb.getTotalLength()).y
+        )
+      }),
+    )
+    .toBeGreaterThan(10)
   await p.getByText('Source evidence', { exact: true }).click()
   await expect(p.locator('blockquote')).toBeVisible()
   await shot('selected')

@@ -20,6 +20,7 @@ export type Layout = {
   height: number
   trunk: string
   root: TreeNode
+  titleX?: number
   title: string
 }
 
@@ -74,22 +75,8 @@ export function shorten(text: string, max: number, measure: Measure) {
   return part.trimEnd() + '…'
 }
 
-export function initialFold(w: Workspace, narrow: boolean) {
-  const index = indexTree(w)
-  const limit = narrow ? 9 : 27
-  let total = 0
-  const fold = new Set<string>()
-  const queue = [{ id: w.root_id, depth: 0 }]
-  for (const { id, depth } of queue) {
-    const ids = index.get(id)!.child_ids
-    if (depth && ids.length && (depth >= (narrow ? 1 : 4) || total + ids.length > limit))
-      fold.add(id)
-    else {
-      total += ids.length
-      for (const child of ids) queue.push({ id: child, depth: depth + 1 })
-    }
-  }
-  return fold
+export function collapseAll(w: Workspace) {
+  return new Set(w.nodes.filter((n) => n.id !== w.root_id && n.child_ids.length).map((n) => n.id))
 }
 
 // Each crown owns a vertical interval. Descendants occupy disjoint subintervals
@@ -106,9 +93,7 @@ export function layout(
   const index = indexTree(w)
   const root = index.get(w.root_id)!
   const narrow = width < 580
-  const labelMax = narrow
-    ? Math.max(76, Math.min(152, width / 2 - 54))
-    : Math.min(235, width * 0.245)
+  const labelMax = narrow ? Math.max(76, Math.min(235, width - 160)) : Math.min(245, width * 0.34)
   function visible(id: string) {
     const n = index.get(id)!
     return (
@@ -154,8 +139,47 @@ export function layout(
     weights[side] += p.units
   }
   const nodes: Placed[] = []
+  // Narrow canvases use one rising stem with sub-branches indented by depth.
+  // Each label has its own row, so long chains don't force a landscape layout.
+  if (width < 650) {
+    let row = 0,
+      right = width - 38
+    const placeRow = (p: Plan, parent: Point, depth: number) => {
+      const x = depth === 1 ? 54 : parent.x + 35,
+        y = -46 - row++ * 40
+      const curve = (from: number, to: number) =>
+        `M${parent.x} ${parent.y + from} C${parent.x} ${y + 12 + from} ${x - 25} ${y - 14 + to} ${x} ${y + to}`
+      nodes.push({
+        node: p.n,
+        x,
+        y,
+        depth,
+        side: 1,
+        curve,
+        path: curve(0, 0),
+        label: p.label,
+        textWidth: p.textWidth,
+        w: p.span,
+        h: 32,
+        branch: p.branch,
+      })
+      right = Math.max(right, x + p.span + 12)
+      for (const child of p.children) placeRow(child, { x, y }, depth + 1)
+    }
+    for (const plan of main) placeRow(plan, { x: 0, y: -22 }, 1)
+    return {
+      nodes,
+      root,
+      left: 20,
+      width: right + 20,
+      height: row * 40 + 85,
+      trunk: 'M-2 0 L-1 -23 H1 L2 0Z',
+      titleX: (right - 20) / 2,
+      title: shorten(root.label, width * 0.74, (s) => measure(s) * 1.3),
+    }
+  }
   const base = Math.min(132, Math.max(60, height * 0.18))
-  const crown = Math.max(height * (narrow ? 0.7 : 0.765), Math.max(...weights) * 44)
+  const crown = Math.max(height * (narrow ? 0.7 : 0.765), Math.max(...weights) * 39)
   const bounds = [width * 0.3, width * 0.3]
   let top = -base
   const maxReach = Math.max(0, ...main.map((m) => m.reach))

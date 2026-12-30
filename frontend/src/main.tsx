@@ -10,10 +10,13 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
-import { Tree, Icon, Leaf } from './Tree'
+import { Tree, Icon } from './Tree'
+import { Leaf } from './Endings'
 import { matchesEvidence } from './evidence'
 import '@fontsource-variable/inter'
 import {
+  PanelLeft,
+  ChevronDown,
   GitFork,
   FileText,
   History,
@@ -27,6 +30,7 @@ import {
 } from 'lucide-react'
 import './style.css'
 import './graphite.css'
+import './living.css'
 
 type Result = { workspace: Workspace; state: ProjectState }
 const sampleNames = ['mixed', 'crowded']
@@ -116,6 +120,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     const media = matchMedia('(max-width: 900px)')
     const adjust = () => {
       setCompact(media.matches)
+      setDrawer(false)
+      setPreview(null)
+      setFilter(null)
       if (media.matches) setPanel(false)
     }
     media.addEventListener('change', adjust)
@@ -219,6 +226,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   }
   const runReply = async (action: ReplyAction, target = '', revision = 0) => {
     if (lock.current) return
+    setDrawer(false)
     setPanel(true)
     if (action !== 'inspect') setTimeline(false)
     setReview(true)
@@ -359,9 +367,23 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
 
+  const [rail, setRail] = useState(true)
+  const [drawer, setDrawer] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
+  const railToggle = useRef<HTMLButtonElement>(null)
+  const railOpen = !full && (compact ? drawer : rail)
+  const reviewIds = useMemo(() => new Set(reviews.map((n) => n.id)), [reviews])
+  function hideRail() {
+    if (compact) setDrawer(false)
+    else setRail(false)
+    setPreview(null)
+    setFilter(null)
+    railToggle.current?.focus()
+  }
   const [step, setStep] = useState(0)
   const [filter, setFilter] = useState<number | null>(null)
   useEffect(() => {
+    setPreview(null)
     setStep(0)
     setFilter(null)
     setWhy(false)
@@ -388,7 +410,32 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     },
     { name: 'Needs review', icon: ScanEye, rows: reviews.map((n) => [n.id]) },
   ]
-  const matching = filter === null ? null : groups[filter].rows.flat()
+  const matching = preview || !railOpen || filter === null ? null : groups[filter].rows.flat()
+  const sections = new Map<string, { ids: readonly string[]; decision: number }[]>()
+  if (filter !== null)
+    groups[filter].rows.forEach((ids, decision) => {
+      const node = index.get(ids[0])!
+      let parent = node.parent_id ? index.get(node.parent_id) : null
+      while (parent?.parent_id && parent.parent_id !== view.root_id)
+        parent = index.get(parent.parent_id)
+      const category = node.requirement?.category ?? 'Scope'
+      const labels: Record<string, string> = {
+        feature: 'Capabilities',
+        responsibility: 'Responsibilities',
+        deadline: 'Dates',
+        constraint: 'Constraints',
+        deliverable: 'Deliverables',
+      }
+      const name =
+        parent && parent.id !== view.root_id
+          ? parent.label
+          : Object.hasOwn(labels, category)
+            ? labels[category]
+            : category[0].toUpperCase() + category.slice(1)
+      const rows = sections.get(name) ?? []
+      rows.push({ ids, decision })
+      sections.set(name, rows)
+    })
   const closePanel = () => {
     setPanel(false)
     select(null)
@@ -397,6 +444,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   }
 
   const show = (id: string) => {
+    setDrawer(false)
     if (busy) return
     setReview(false)
     setUnfold(null)
@@ -411,6 +459,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     if (lock.current) return
     setFilter(null)
     setReview(false)
+    setDrawer(false)
+    setPreview(null)
     setFull(doc)
     setPanel(!doc && !!draft)
     setEvidence(false)
@@ -474,16 +524,38 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     />
   )
   const tabs = (
-    <div className="modes">
-      <button aria-pressed={!full} onClick={() => switchView(false)}>
-        <GitFork size={16} />
-        Tree
-      </button>
-      <button aria-pressed={full} onClick={() => switchView(true)}>
-        <FileText size={16} />
-        Document
-      </button>
-    </div>
+    <>
+      {!full && (
+        <button
+          ref={railToggle}
+          className="railToggle"
+          aria-expanded={railOpen}
+          aria-label={railOpen ? 'Collapse project scope' : 'Open project scope'}
+          title="Project scope"
+          onClick={() => {
+            if (railOpen) hideRail()
+            else if (compact) {
+              setDrawer(true)
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLButtonElement>('.scopeRail button')?.focus(),
+              )
+            } else setRail(true)
+          }}
+        >
+          <PanelLeft size={17} />
+        </button>
+      )}
+      <div className="modes">
+        <button aria-pressed={!full} onClick={() => switchView(false)}>
+          <GitFork size={16} />
+          Tree
+        </button>
+        <button aria-pressed={full} onClick={() => switchView(true)}>
+          <FileText size={16} />
+          Document
+        </button>
+      </div>
+    </>
   )
   const earlier = useMemo(
     () =>
@@ -503,7 +575,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const resize = (v: number) => setWidth(Math.max(23, Math.min(49, v)))
   return (
     <div
-      className="desk"
+      className={railOpen ? 'desk withRail' : 'desk'}
       style={{ '--inspector': panel ? width + '%' : '0px' } as React.CSSProperties}
     >
       <header inert={panel && compact}>
@@ -564,6 +636,107 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           {local.status}
         </div>
       )}
+      {railOpen && (
+        <nav
+          aria-label="Project scope"
+          className="scopeRail"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') hideRail()
+          }}
+          onBlur={(e) => {
+            if (
+              compact &&
+              e.relatedTarget &&
+              !e.currentTarget.contains(e.relatedTarget) &&
+              e.relatedTarget !== railToggle.current
+            ) {
+              setDrawer(false)
+              setFilter(null)
+              setPreview(null)
+            }
+          }}
+        >
+          <div className="scopeTitle">
+            Project scope
+            <button title="Hide sidebar" aria-label="Hide sidebar" onClick={hideRail}>
+              <PanelLeft size={16} />
+            </button>
+          </div>
+          <div className="summary">
+            {groups.map(({ name, rows, icon: Symbol }, i) => (
+              <div key={name}>
+                <button
+                  className="groupHead"
+                  aria-expanded={filter === i}
+                  onClick={() => {
+                    setPreview(null)
+                    setFilter(filter === i ? null : i)
+                  }}
+                >
+                  <Symbol size={16} />
+                  {name}
+                  <strong>{rows.length}</strong>
+                  <ChevronDown size={14} />
+                </button>
+                {filter === i && (
+                  <div className="matches">
+                    {[...sections].map(([group, entries]) => (
+                      <section key={group}>
+                        <h3>{group}</h3>
+                        {entries.map(({ ids, decision }) => (
+                          <div key={decision}>
+                            {i === 1 &&
+                              (ids.length > 1 ||
+                                view.decisions.some(
+                                  (other, j) =>
+                                    j !== decision && other.requirement_ids[0] === ids[0],
+                                )) && <small>{view.decisions[decision].text}</small>}
+                            {ids.map((id) => {
+                              const node = index.get(id)!
+                              return (
+                                <button
+                                  key={id}
+                                  aria-current={id === selected}
+                                  onPointerMove={(e) => {
+                                    if (e.pointerType === 'mouse') setPreview(id)
+                                  }}
+                                  onPointerLeave={() => setPreview(null)}
+                                  onFocus={() => setPreview(id)}
+                                  onBlur={() => setPreview(null)}
+                                  onClick={() => {
+                                    setPreview(null)
+                                    if (compact) {
+                                      setDrawer(false)
+                                      setFilter(null)
+                                    }
+                                    show(id)
+                                    setReveal((v) => v + 1)
+                                  }}
+                                >
+                                  <svg
+                                    width="22"
+                                    height="22"
+                                    viewBox="-13 -13 26 26"
+                                    aria-hidden="true"
+                                  >
+                                    <Leaf node={node} review={reviewIds.has(id)} />
+                                  </svg>
+                                  {node.label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </section>
+                    ))}
+                    {!rows.length && <small>No items in this group</small>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </nav>
+      )}
       <div inert={panel && compact} className={full ? 'left reading' : 'left'}>
         {full && (
           <div className="toolbar">
@@ -587,49 +760,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           <div className="paper">{brief}</div>
         ) : (
           <>
-            <div className="summary" aria-label="Project summary">
-              {groups.map(({ name, rows, icon: Symbol }, i) => (
-                <button
-                  key={name}
-                  aria-expanded={filter === i}
-                  onClick={() => {
-                    closePanel()
-                    setFilter(filter === i ? null : i)
-                  }}
-                >
-                  <Symbol size={17} />
-                  <strong>{rows.length}</strong>
-                  {name}
-                </button>
-              ))}
-            </div>
-            {filter !== null && (
-              <div className="matches">
-                {groups[filter].rows.map((ids, i) => (
-                  <div key={i}>
-                    {filter === 1 &&
-                      (ids.length > 1 ||
-                        view.decisions.some(
-                          (other, j) => j !== i && other.requirement_ids[0] === ids[0],
-                        )) && <small>{view.decisions[i].text}</small>}
-                    {ids.map((id) => (
-                      <button
-                        key={id}
-                        onClick={() => {
-                          setFilter(null)
-                          show(id)
-                          setReveal((v) => v + 1)
-                        }}
-                      >
-                        {index.get(id)?.label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-                {!matching?.length && <small>No items in this group</small>}
-              </div>
-            )}
             <Tree
+              preview={preview}
+              reviews={reviewIds}
               matching={matching}
               clear={() => {
                 setFilter(null)
@@ -876,7 +1009,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <h3 className="claim">{current.label}</h3>
                   <div className="status">
                     <svg aria-hidden="true" width="21" height="21" viewBox="-12 -12 24 24">
-                      <Leaf node={current} />
+                      <Leaf node={current} review={reviewIds.has(current.id)} />
                     </svg>
                     {status(current)}
                     {current.requirement?.lifecycle === 'Proposed' ? ' · Proposed' : ''}

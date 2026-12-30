@@ -46,3 +46,9 @@ At 900 CSS pixels and below, switch between Tree and Document and open detail in
 ## CP-11.2 · Graphite / Living Light
 
 For visual review, the graphite screen theme supersedes the ivory workspace. Print remains light. Enter the project through the canvas, open one summary at a time and inspect selected requirements on demand. Use the bottom question and reply controls without opening the brief. A blue path shows interaction or impact, while mint checks, amber questions, coral conflicts and slate proposals communicate status. The layout draws only projected paths and nodes. It never asks for new scope to fill space.
+
+## CP-11.3 · Living tree review branch
+
+Project scope uses a collapsible left rail with one accordion open at a time. The rail scrolls independently and becomes a drawer at 900px. Its rows use existing project areas or requirement categories. A heading filters emphasis without touching the camera. Nodes start expanded unless a saved manual fold applies. Inactive and unrequested interpretations retain their visibility rules. Below 650px of canvas width, use an indented rising tree with vertical scrolling when needed. Fit to view gives a full overview.
+
+A stationary, invisible 22px target follows each resting curve. The closest curve wins at overlapping targets. The visible limb and its endpoint lift together. Status is encoded separately from the path highlight. Requirement parents keep their status and fold control, while project-area nodes use neutral junctions.

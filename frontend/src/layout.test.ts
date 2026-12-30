@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import generated from '../../shared/synthetic-workspace.json'
 import type { Workspace, TreeNode } from './domain.generated'
-import { layout, initialFold, indexTree, shorten, status } from './layout'
+import { layout, collapseAll, indexTree, shorten, status } from './layout'
 const view = generated.workspace as Workspace
 const root = indexTree(view).get(view.root_id)!
 const item = view.nodes.find((n) => n.requirement?.classification === 'Confirmed')!
@@ -30,7 +30,7 @@ test('grapheme boundaries', () => expect(shorten('👩🏽‍💻👩🏽‍💻
 test.each([tree(30, true), tree(100), view])('disjoint labels and immutable projection', (w) => {
   const before = JSON.stringify(w)
   for (const width of [360, 960]) {
-    for (const fold of [initialFold(w, width < 580), new Set<string>()]) {
+    for (const fold of [collapseAll(w), new Set<string>()]) {
       for (const alternatives of [true, false]) {
         const scene = layout(w, width, 500, measure, fold, alternatives)
         const boxes = scene.nodes.map((p) => ({

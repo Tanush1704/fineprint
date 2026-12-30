@@ -17,14 +17,18 @@ export function reviewItems(view: Workspace) {
   )
 }
 
-export function brief(view: Workspace) {
-  const index = indexTree(view)
-  const confirmed = view.nodes.filter(
+export function confirmedItems(view: Workspace) {
+  return view.nodes.filter(
     (n) =>
       n.available &&
       n.requirement?.classification === 'Confirmed' &&
       n.requirement.lifecycle === 'Active',
   )
+}
+
+export function brief(view: Workspace) {
+  const index = indexTree(view)
+  const confirmed = confirmedItems(view)
   const grouped = new Map<string, Row[]>()
   const categories: Record<string, string> = {
     deliverable: 'Confirmed deliverables',
@@ -41,7 +45,10 @@ export function brief(view: Workspace) {
       : 'Other confirmed scope'
     let text = line(r.claim)
     if (r.category === 'deliverable')
-      text = text.replace(/^add (?:an? )?([a-z ]+ (?:form|page|dashboard|portal)) instead[.]?$/i, '$1')
+      text = text.replace(
+        /^add (?:an? )?([a-z ]+ (?:form|page|dashboard|portal)) instead[.]?$/i,
+        '$1',
+      )
     if (r.category === 'responsibility') {
       text = text.replace(/^(we|i)['’]ll /i, 'Client will ')
       if (/^(?:the )?freelancer will /i.test(text)) heading = 'Freelancer responsibilities'

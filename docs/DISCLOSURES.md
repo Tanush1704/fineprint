@@ -54,3 +54,7 @@ Codex assisted with code review, server guards, AI instructions, regression test
 ## CP-11.1
 
 Codex investigated manual review screenshots and two supplied follow-ups, developed bounded evidence and reply rules, updated tree fitting, and ran regression and fresh local Chrome checks with Groq. No new runtime dependencies. Client material was excluded from the committed tests and documentation. [Verification](CP-11.1-VERIFICATION.md).
+
+## CP-11.2
+
+Codex assisted with the React and CSS redesign, SVG geometry, browser automation, recording and documentation. Inter Variable is bundled locally through @fontsource-variable/inter (OFL-1.1). Lucide React supplies interface icons (ISC). Playwright used its local FFmpeg recorder for the Chrome capture. Fresh Groq verification used a synthetic florist conversation. Visual fixtures are synthetic and do not represent human testing.

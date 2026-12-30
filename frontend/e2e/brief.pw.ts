@@ -15,6 +15,7 @@ test.beforeEach(async ({ page, context }) => {
 })
 test('brief and revision round trip', async ({ page: p }) => {
   await button(p, 'Willow Bakery').click()
+  await button(p, 'Open inspector').click()
   await expect(p.locator('.decisions .line')).toHaveCount(5)
   await shot(p, 'tree')
   await button(p, 'Checklist').click()
@@ -49,6 +50,7 @@ test('brief and revision round trip', async ({ page: p }) => {
   const copy = await read(p, 'Copy brief')
   expect(copy).toContain('To be confirmed · Proposed feature · Online ordering with delivery')
   await p.locator('.line[aria-current=true]').click()
+  await p.getByText('Message history').click()
   await p.getByText(/Earlier evidence/).click()
   await expect(p.locator('blockquote')).toHaveText('online ordering')
   await shot(p, 'evidence')
@@ -122,6 +124,7 @@ test('live analysis to edit to copy', async ({ page: p }) => {
 })
 test('reveal collapsed work and preserve a rejected draft', async ({ page: p }) => {
   await button(p, 'Willow Bakery').click()
+  await button(p, 'Open inspector').click()
   await button(p, 'Collapse Online ordering').click()
   await expect(p.getByLabel('Payment method, Missing')).toHaveCount(0)
   await p.locator('.line', { hasText: 'Payment method' }).click()

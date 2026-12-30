@@ -1,4 +1,4 @@
-import { reviewItems } from './brief'
+import { confirmedItems, reviewItems } from './brief'
 import { Projects } from './Projects'
 import { ExportMenu } from './ExportMenu'
 import { useSave } from './useSave'
@@ -12,7 +12,21 @@ import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
 import { Tree, Icon, Leaf } from './Tree'
 import { matchesEvidence } from './evidence'
+import '@fontsource-variable/inter'
+import {
+  GitFork,
+  FileText,
+  History,
+  ChevronLeft,
+  ChevronRight,
+  Orbit,
+  FolderOpen,
+  CheckCircle2,
+  CircleHelp,
+  ScanEye,
+} from 'lucide-react'
 import './style.css'
+import './graphite.css'
 
 type Result = { workspace: Workspace; state: ProjectState }
 const sampleNames = ['mixed', 'crowded']
@@ -65,7 +79,8 @@ function Copy({ text }: { text: string }) {
 function Wordmark() {
   return (
     <span className="wordmark">
-      fineprint<span>.</span>
+      <GitFork size={23} strokeWidth={1.7} />
+      Fineprint<span>.</span>
     </span>
   )
 }
@@ -74,13 +89,15 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [head, setHead] = useState<Result>(data)
   const [archive, setArchive] = useState<Result | null>(null)
   const { workspace: view, state } = archive ?? head
+  const [timeline, setTimeline] = useState(false)
   const [review, setReview] = useState(prefs?.review ?? false)
   const [reply, setReply] = useState(prefs?.reply ?? '')
   const [questionVersion, setQuestionVersion] = useState(prefs?.questionVersion ?? 0)
   const [replyError, setReplyError] = useState('')
   const [usage, setUsage] = useState<Meter>()
   const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
-  const reviewCount = useMemo(() => reviewItems(view).length, [view])
+  const reviews = useMemo(() => reviewItems(view), [view])
+  const reviewCount = reviews.length
   const changes = state.revisions.at(-1)!.redlines ?? []
   const pending = changes.some((l) => l.outcome === 'Pending')
   const [full, setFull] = useState(prefs?.full ?? false)
@@ -91,7 +108,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [reveal, setReveal] = useState(0)
   const req = state.revisions.at(-1)!.snapshot.sources[0]?.text
   const [selected, select] = useState<string | null>(prefs?.selected ?? null)
-  const [panel, setPanel] = useState(window.innerWidth > 900 && (prefs?.panel ?? true))
+  const [panel, setPanel] = useState(window.innerWidth > 900 && (prefs?.panel ?? false))
   const [compact, setCompact] = useState(window.innerWidth <= 900)
   const inspector = useRef<HTMLElement>(null)
   const [why, setWhy] = useState(false)
@@ -99,7 +116,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     const media = matchMedia('(max-width: 900px)')
     const adjust = () => {
       setCompact(media.matches)
-      setPanel(!media.matches && !full)
+      if (media.matches) setPanel(false)
     }
     media.addEventListener('change', adjust)
     return () => media.removeEventListener('change', adjust)
@@ -203,6 +220,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const runReply = async (action: ReplyAction, target = '', revision = 0) => {
     if (lock.current) return
     setPanel(true)
+    if (action !== 'inspect') setTimeline(false)
     setReview(true)
     setReplyError('')
     if (draft) {
@@ -280,8 +298,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       setBusy(false)
     }
   }
-  const interpret = async (action: Action, target: string, label?: string) => {
-    if (archive || pending || lock.current || !owner) return
+  const interpret = async (action: Action, target: string, label?: string, subject = owner) => {
+    if (archive || pending || lock.current || !subject) return
     if (draft) {
       setSplitError('Save or cancel the brief edit first.')
       return
@@ -297,11 +315,11 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
         { state, version: state.version, action, target, label },
         (usage) =>
           setMeters((m) => {
-            const previous = m[owner.id]
-            if (!previous) return { ...m, [owner.id]: usage }
+            const previous = m[subject.id]
+            if (!previous) return { ...m, [subject.id]: usage }
             return {
               ...m,
-              [owner.id]: {
+              [subject.id]: {
                 attempts: previous.attempts + usage.attempts,
                 latency_ms: previous.latency_ms + usage.latency_ms,
                 input_tokens:
@@ -318,10 +336,10 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       )
       if (
         result.state.project.id !== state.project.id ||
-        result.parent !== owner.id ||
+        result.parent !== subject.id ||
         result.state.version !== state.version + (result.cached ? 0 : 1) ||
         result.workspace.version !== result.state.version ||
-        !indexTree(result.workspace).has(owner.id)
+        !indexTree(result.workspace).has(subject.id)
       )
         throw Error('Stale response. Reopen this decision.')
       setUsage(undefined)
@@ -329,7 +347,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
 
       setNotice('')
       setRipple(action === 'select' ? result.ripple : null)
-      expose(owner.id)
+      expose(subject.id)
       setEvidence(true)
     } catch (e) {
       setSplitError(message(e))
@@ -341,7 +359,43 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
 
-  const question = view.next_question
+  const [step, setStep] = useState(0)
+  const [filter, setFilter] = useState<number | null>(null)
+  useEffect(() => {
+    setStep(0)
+    setFilter(null)
+    setWhy(false)
+  }, [view])
+  const question = view.questions[step] ?? view.next_question
+  const choice = question?.motivating_ids
+    .map((id) => index.get(id))
+    .find(
+      (n) =>
+        n?.available &&
+        ['Unclear', 'Missing'].includes(n.requirement?.classification ?? '') &&
+        view.decisions.some((d) => d.requirement_ids.includes(n.id)),
+    )
+  const groups = [
+    {
+      name: 'Confirmed',
+      icon: CheckCircle2,
+      rows: confirmedItems(view).map((n) => [n.id]),
+    },
+    {
+      name: 'Open decisions',
+      icon: CircleHelp,
+      rows: view.decisions.map((d) => d.requirement_ids),
+    },
+    { name: 'Needs review', icon: ScanEye, rows: reviews.map((n) => [n.id]) },
+  ]
+  const matching = filter === null ? null : groups[filter].rows.flat()
+  const closePanel = () => {
+    setPanel(false)
+    select(null)
+    setReview(false)
+    setRipple(null)
+  }
+
   const show = (id: string) => {
     if (busy) return
     setReview(false)
@@ -355,9 +409,10 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   }
   const switchView = (doc: boolean) => {
     if (lock.current) return
+    setFilter(null)
     setReview(false)
     setFull(doc)
-    setPanel(!doc && window.innerWidth > 900)
+    setPanel(!doc && !!draft)
     setEvidence(false)
     setReveal((n) => n + 1)
   }
@@ -421,9 +476,11 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const tabs = (
     <div className="modes">
       <button aria-pressed={!full} onClick={() => switchView(false)}>
+        <GitFork size={16} />
         Tree
       </button>
       <button aria-pressed={full} onClick={() => switchView(true)}>
+        <FileText size={16} />
         Document
       </button>
     </div>
@@ -461,6 +518,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
               back()
           }}
         >
+          <FolderOpen size={16} />
           Projects
         </button>
         <span className="slash">/</span>
@@ -486,6 +544,19 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
             Unsaved · Retry
           </button>
         )}
+        <button
+          className="timeline"
+          onClick={() => {
+            setFull(false)
+            setReview(true)
+            setPanel(true)
+            setFilter(null)
+            setTimeline(true)
+          }}
+        >
+          <History size={17} />
+          History
+        </button>
         <ExportMenu view={view} state={state} backup={backup} />
       </header>
       {local.status !== 'Saved locally' && local.status !== 'Saving…' && (
@@ -516,7 +587,54 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           <div className="paper">{brief}</div>
         ) : (
           <>
+            <div className="summary" aria-label="Project summary">
+              {groups.map(({ name, rows, icon: Symbol }, i) => (
+                <button
+                  key={name}
+                  aria-expanded={filter === i}
+                  onClick={() => {
+                    closePanel()
+                    setFilter(filter === i ? null : i)
+                  }}
+                >
+                  <Symbol size={17} />
+                  <strong>{rows.length}</strong>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {filter !== null && (
+              <div className="matches">
+                {groups[filter].rows.map((ids, i) => (
+                  <div key={i}>
+                    {filter === 1 &&
+                      (ids.length > 1 ||
+                        view.decisions.some(
+                          (other, j) => j !== i && other.requirement_ids[0] === ids[0],
+                        )) && <small>{view.decisions[i].text}</small>}
+                    {ids.map((id) => (
+                      <button
+                        key={id}
+                        onClick={() => {
+                          setFilter(null)
+                          show(id)
+                          setReveal((v) => v + 1)
+                        }}
+                      >
+                        {index.get(id)?.label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+                {!matching?.length && <small>No items in this group</small>}
+              </div>
+            )}
             <Tree
+              matching={matching}
+              clear={() => {
+                setFilter(null)
+                closePanel()
+              }}
               manualFold={manualFold}
               setFold={setFold}
               branches={branches}
@@ -530,21 +648,45 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
               reveal={reveal}
               view={view}
               selected={selected}
-              onSelect={show}
+              onSelect={(id) => {
+                setFilter(null)
+                if (id === selected && panel && evidence && !review) closePanel()
+                else show(id)
+              }}
               impacts={
-                review
+                review && panel
                   ? changes
                       .filter((l) => l.outcome !== 'Rejected')
-                      .flatMap((l) => [l.target, ...l.direct, ...l.potential])
+                      .flatMap((l) => [...l.direct, ...l.potential])
                   : impact
                     ? [...impact.direct, ...impact.indirect].map((e) => e.id)
                     : []
               }
               panel={panel}
-              togglePanel={() => setPanel(!panel)}
+              togglePanel={() => setPanel(true)}
             />
             <div className="next">
-              <b>Next question</b>
+              {question && (
+                <div className="pager">
+                  <button
+                    aria-label="Previous question"
+                    disabled={!step}
+                    onClick={() => setStep(step - 1)}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <b>
+                    Next decision · {step + 1} of {view.questions.length}
+                  </b>
+                  <button
+                    aria-label="Next question"
+                    disabled={step >= view.questions.length - 1}
+                    onClick={() => setStep(step + 1)}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
               <span>
                 {question?.text ??
                   (view.partial
@@ -556,7 +698,27 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <button className="why" aria-expanded={why} onClick={() => setWhy(!why)}>
                     Why?
                   </button>
-                  <Copy text={question.text} />
+                  {choice && (
+                    <button
+                      className="explore"
+                      disabled={busy || saving || !!archive || pending}
+                      onClick={() => {
+                        setFilter(null)
+                        show(choice.id)
+                        expose(choice.id)
+                        if (
+                          !view.nodes.some(
+                            (n) => n.parent_id === choice.id && n.option && !n.outdated,
+                          )
+                        )
+                          void interpret('explore', choice.id, undefined, choice)
+                      }}
+                    >
+                      <Orbit size={16} />
+                      Explore options
+                    </button>
+                  )}
+                  <Copy key={question.id} text={question.text} />
                   <Clipboard
                     label="Copy all"
                     text={
@@ -678,13 +840,21 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
             >
               Evidence
             </button>
-            <button aria-pressed={review} onClick={() => setReview(true)}>
+            <button
+              aria-pressed={review}
+              onClick={() => {
+                setReview(true)
+                setTimeline(false)
+              }}
+            >
               Redline · v{state.version}
             </button>
           </div>
           <div className="scroll" key={String(evidence) + selected + String(review) + view.version}>
             {review ? (
               <RedlinePanel
+                timeline={timeline}
+                setTimeline={setTimeline}
                 state={state}
                 live={head.state}
                 run={runReply}
@@ -703,6 +873,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
             ) : (
               <>
                 <section>
+                  <h3 className="claim">{current.label}</h3>
                   <div className="status">
                     <svg aria-hidden="true" width="21" height="21" viewBox="-12 -12 24 24">
                       <Leaf node={current} />
@@ -710,7 +881,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     {status(current)}
                     {current.requirement?.lifecycle === 'Proposed' ? ' · Proposed' : ''}
                   </div>
-                  <h3 className="claim">{current.label}</h3>
+
                   {current.requirement &&
                     current.requirement.claim.toLowerCase() !== current.label.toLowerCase() && (
                       <p>{current.requirement.claim}</p>
@@ -763,38 +934,41 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     </button>
                   )}
                 </section>
-                <section>
-                  <h3>
+                <details className="proof">
+                  <summary>
                     {current.option
                       ? current.option.lifecycle === 'Active'
                         ? 'Client selection'
                         : 'Parent wording · Proposal unconfirmed'
                       : 'Source evidence'}
-                  </h3>
+                  </summary>
                   {owner?.requirement?.evidence.length ? (
                     owner.requirement.evidence.map((ref, i) => (
                       <div key={i}>
                         <blockquote>{ref.quote}</blockquote>
-                        <small>
-                          {
-                            state.revisions
-                              .at(-1)!
-                              .snapshot.sources.find((s) => s.id === ref.source_id)?.origin
-                          }{' '}
-                          message · Revision{' '}
-                          {
-                            state.revisions.find((r) =>
-                              r.snapshot.sources.some((s) => s.id === ref.source_id),
-                            )?.version
-                          }{' '}
-                          · Characters {ref.start}–{ref.end}
-                        </small>
+                        <details>
+                          <summary>Source details</summary>
+                          <small>
+                            {
+                              state.revisions
+                                .at(-1)!
+                                .snapshot.sources.find((s) => s.id === ref.source_id)?.origin
+                            }{' '}
+                            message · Revision{' '}
+                            {
+                              state.revisions.find((r) =>
+                                r.snapshot.sources.some((s) => s.id === ref.source_id),
+                              )?.version
+                            }{' '}
+                            · Characters {ref.start}–{ref.end}
+                          </small>
+                        </details>
                       </div>
                     ))
                   ) : (
                     <p>No supporting quotation recorded.</p>
                   )}
-                </section>
+                </details>
                 {current.requirement && (
                   <Split
                     key={current.id + ':' + view.version}
@@ -807,7 +981,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                     reveal={() => expose(current.id)}
                   />
                 )}
-                <section>
+                <details className="proof">
+                  <summary>Message history</summary>
                   {previous && (
                     <details className="history">
                       <summary>Earlier evidence · Revision {earlier?.version}</summary>
@@ -830,9 +1005,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                       <p>{source.text}</p>
                     </details>
                   ))}
-                </section>
-                <section>
-                  <h3>Relationships</h3>
+                </details>
+                <details className="proof">
+                  <summary>Relationships</summary>
                   {current.parent_id && <p>Parent · {index.get(current.parent_id)?.label}</p>}
                   {current.child_ids.length > 0 && (
                     <p>
@@ -854,7 +1029,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                         · {index.get(l.target === selected ? l.source : l.target)?.label}
                       </p>
                     ))}
-                </section>
+                </details>
                 {current.requirement && (
                   <section>
                     <button
@@ -1048,10 +1223,10 @@ function App() {
         <Wordmark />
         {!library && (
           <button disabled={loading} onClick={() => home(true)}>
+            <FolderOpen size={16} />
             Projects
           </button>
         )}
-        <span className="motto">Clarity before commitment.</span>
       </header>
       {library ? (
         <Projects start={() => home(false)} enter={enter} />
@@ -1063,8 +1238,10 @@ function App() {
             if (text.trim()) void run()
           }}
         >
-          <h1>What did your client ask for?</h1>
-          <p>Paste a message to see confirmed work, open decisions and questions to send back.</p>
+          <h1>
+            Clarity before <span>commitment.</span>
+          </h1>
+          <p>Turn a client message into a living project brief.</p>
           <label>
             Client request
             <textarea

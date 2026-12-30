@@ -52,7 +52,7 @@ export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
     <g className={'leaf ' + st + (node.option?.preferred && !node.outdated ? ' preferred' : '')}>
       <path
         transform={'scale(' + side + ' 1) rotate(' + (node.option ? 14 : -6) + ')'}
-        d="M-10 9 C-10 3 -11 -5 -3 -8 C1 -10 7 -8 10 -12 C11 -4 12 3 5 7 C0 10 -5 8 -10 9 Z"
+        d="M-8 0 A8 8 0 1 0 8 0 A8 8 0 1 0 -8 0"
       />
       <text y="3.4" textAnchor="middle">
         {node.option?.preferred && !node.outdated
@@ -68,20 +68,22 @@ export function Leaf({ node, side = 1 }: { node: TreeNode; side?: number }) {
 type Camera = { x: number; y: number; k: number }
 const limit = (k: number) => Math.max(0.35, Math.min(2.6, k))
 const ctx = document.createElement('canvas').getContext('2d')!
-ctx.font = '400 14px Arial'
+ctx.font = '400 14px "Inter Variable", Arial'
 // Limit text metrics to the current project, including during resize.
 function metrics() {
   const cache = new Map<string, number>()
   return (s: string) => {
     const found = cache.get(s)
     if (found !== undefined) return found
-    const width = ctx.measureText(s).width
+    const width = ctx.measureText(s).width * 1.08
     if (cache.size >= 2048) cache.clear()
     cache.set(s, width)
     return width
   }
 }
 type Props = {
+  matching: string[] | null
+  clear: () => void
   manualFold: Set<string> | null
   setFold: React.Dispatch<React.SetStateAction<Set<string> | null>>
   branches: ReadonlySet<string>
@@ -98,6 +100,8 @@ type Props = {
   togglePanel: () => void
 }
 export function Tree({
+  matching,
+  clear,
   manualFold,
   setFold,
   branches,
@@ -119,12 +123,22 @@ export function Tree({
 
   const [camera, setCamera] = useState<Camera | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  useEffect(() => {
+    setHover(null)
+  }, [view])
   const dragged = useRef(false)
   const drag = useRef<{ x: number; y: number; start: Camera } | null>(null)
   const index = useMemo(() => indexTree(view), [view])
   useLayoutEffect(() => {
     const el = box.current!
+    let frame = 0
     const resize = () => {
+      // Camera and geometry must refit in the same paint, even mid-lift.
+      el.classList.add('refitting')
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => el.classList.remove('refitting'))
+      })
       setCamera(null)
       setSize({
         w: Math.max(260, el.clientWidth),
@@ -134,7 +148,10 @@ export function Tree({
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [])
   // Fold the deepest populated level first if the initial view would be unreadable.
   const { scene, fold } = useMemo(() => {
@@ -215,14 +232,26 @@ export function Tree({
     })
     setCamera(null)
   }
-  const active = new Set<string>()
-  let parent = hover || selected
-  while (parent) {
-    active.add(parent)
-    parent = index.get(parent)?.parent_id ?? null
+  const ancestors = (ids: string[]) => {
+    const path = new Set<string>()
+    for (const id of ids) {
+      let cursor: string | null = id
+      while (cursor && !path.has(cursor)) {
+        path.add(cursor)
+        cursor = index.get(cursor)?.parent_id ?? null
+      }
+    }
+    return path
   }
+  const active = ancestors(hover ? [hover] : [])
+  const filtered = ancestors(matching ?? [])
+  const chosen = ancestors(selected ? [selected] : [])
+  const lift = (id?: string | null) => (id === selected && id ? -11 : id === hover && id ? -7 : 0)
+  const dim = !!matching || !!active.size || !!chosen.size
   const highlight = (id: string) =>
     active.has(id) ||
+    chosen.has(id) ||
+    filtered.has(id) ||
     impacts.includes(id) ||
     (index.get(id)?.parent_id === selected && !!index.get(id)?.option)
   const pan = (dx: number, dy: number) => setCamera({ ...cam, x: cam.x + dx, y: cam.y + dy })
@@ -260,10 +289,14 @@ export function Tree({
       <div className="canvas" ref={box}>
         <svg
           className="map"
+          onClick={(e) => {
+            if (!(e.target as Element).closest('[role=button]')) clear()
+          }}
           tabIndex={0}
           aria-label="Scope tree. Tab to a leaf, use arrows to move between leaves and Enter to inspect. On the canvas, arrows pan, plus and minus zoom, Home fits the tree."
           role="group"
           onKeyDown={(e) => {
+            if (e.key === 'Escape') clear()
             const moves: Record<string, [number, number]> = {
               ArrowLeft: [50, 0],
               ArrowRight: [-50, 0],
@@ -329,17 +362,23 @@ export function Tree({
           onPointerUp={() => (drag.current = null)}
         >
           <g transform={'translate(' + cam.x + ' ' + cam.y + ') scale(' + cam.k + ')'}>
-            {scene.nodes.length > 0 && <path d={scene.trunk} className="trunk" />}
+            {scene.nodes.length > 0 && (
+              <path
+                d={scene.trunk}
+                className={active.size || chosen.size || filtered.size ? 'trunk lit' : 'trunk'}
+              />
+            )}
             {scene.nodes.map((p) => (
               <path
                 key={p.node.id}
-                d={p.path}
+                d={p.curve(lift(p.node.parent_id), lift(p.node.id))}
                 className={
                   'limb ' +
-                  (highlight(p.node.id) ? 'hot' : active.size ? 'quiet' : '') +
+                  (impacts.includes(p.node.id) ? 'pulse ' : '') +
+                  (highlight(p.node.id) ? 'hot' : dim ? 'quiet' : '') +
                   (status(p.node) === 'Inactive' ? ' inactive' : '')
                 }
-                strokeWidth={p.depth === 1 ? 2.15 : p.depth === 2 ? 1.6 : 1.25}
+                strokeWidth={p.depth === 1 ? 1.65 : 1.15}
               />
             ))}
             {scene.nodes.map((p) => {
@@ -357,14 +396,26 @@ export function Tree({
               return (
                 <g
                   key={id}
-                  transform={'translate(' + p.x + ' ' + p.y + ')'}
+                  style={{ transform: 'translate(' + p.x + 'px,' + (p.y + lift(id)) + 'px)' }}
                   className={
                     'sprig ' +
+                    (n.requirement &&
+                    n.available &&
+                    n.requirement.classification !== 'Confirmed' &&
+                    !view.decisions.some((d) => d.requirement_ids.includes(id))
+                      ? 'unverified '
+                      : '') +
                     (selected === id ? 'picked ' : '') +
-                    (highlight(id) ? 'emphasis' : active.size ? 'faint' : '')
+                    ((matching ? matching.includes(id) || active.has(id) : highlight(id))
+                      ? 'emphasis'
+                      : dim
+                        ? 'faint'
+                        : '')
                   }
-                  onMouseEnter={() => setHover(id)}
-                  onMouseLeave={() => setHover(null)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse') setHover(id)
+                  }}
+                  onPointerLeave={() => setHover(null)}
                 >
                   <g
                     role="button"
@@ -412,9 +463,9 @@ export function Tree({
                     <title>{n.label + ' · ' + st}</title>
                     <rect
                       x={p.side === 1 ? -15 : -p.textWidth - 17}
-                      y="-17"
+                      y="-16"
                       width={p.textWidth + 32}
-                      height="34"
+                      height={32 - lift(id)}
                       fill="transparent"
                     />
                     <circle className="ring" r="14" />

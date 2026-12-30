@@ -133,43 +133,46 @@ export function Projects({
                 {new Date(row.updated).toLocaleString()} · {row.open} open
               </small>
             </button>
-            <div className="actions">
-              <button
-                disabled={busy || !title}
-                onClick={() =>
-                  perform(async () => {
-                    const name = prompt('Project title', title)?.trim()
-                    if (name) {
-                      if (name.length > 80) throw Error('Use up to 80 characters.')
-                      await write(rename(row.backup, name), row.open, row)
-                    }
-                  })
-                }
-              >
-                Rename
-              </button>
-              <button
-                disabled={busy || !title}
-                onClick={() =>
-                  perform(async () => {
-                    const data = rename(row.backup, title.slice(0, 73) + ' (copy)', true)
-                    await validate(serialize(data))
-                    await write(data, row.open)
-                  })
-                }
-              >
-                Duplicate
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (confirm('Delete “' + title + '” and all its local history?'))
-                    void perform(() => remove(row))
-                }}
-              >
-                Delete
-              </button>
-            </div>
+            <details className="project-actions">
+              <summary aria-label="Project actions">•••</summary>
+              <div className="actions">
+                <button
+                  disabled={busy || !title}
+                  onClick={() =>
+                    perform(async () => {
+                      const name = prompt('Project title', title)?.trim()
+                      if (name) {
+                        if (name.length > 80) throw Error('Use up to 80 characters.')
+                        await write(rename(row.backup, name), row.open, row)
+                      }
+                    })
+                  }
+                >
+                  Rename
+                </button>
+                <button
+                  disabled={busy || !title}
+                  onClick={() =>
+                    perform(async () => {
+                      const data = rename(row.backup, title.slice(0, 73) + ' (copy)', true)
+                      await validate(serialize(data))
+                      await write(data, row.open)
+                    })
+                  }
+                >
+                  Duplicate
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm('Delete “' + title + '” and all its local history?'))
+                      void perform(() => remove(row))
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </details>
           </div>
         )
       })}

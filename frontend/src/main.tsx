@@ -1,3 +1,4 @@
+import { projectName } from './projectName'
 import { confirmedItems, reviewItems } from './brief'
 import { Projects } from './Projects'
 import { ExportMenu } from './ExportMenu'
@@ -1331,7 +1332,7 @@ function App() {
         : await get<Result>('/analyse/verified', {
             text,
             source_id: 'request',
-            title: project.trim() || 'Untitled project',
+            title: project.trim() || 'Untitled Project',
           })
       const index = indexTree(data.workspace)
       if (
@@ -1365,16 +1366,10 @@ function App() {
         throw Error('Invalid workspace or source evidence.')
       let session: Session = { state: data.state, workspace: view }
       const duplicateDemo = sample && (await read(data.state.project.id).catch(() => undefined))
-      if (duplicateDemo || (!sample && !project.trim())) {
-        const label =
-          view.deliverables[0]?.claim ??
-          view.nodes.find((n) => n.requirement?.classification === 'Confirmed')?.label ??
-          'Untitled project'
+      if (duplicateDemo || !sample) {
         const title = sample
           ? data.state.project.title
-          : Array.from((label.charAt(0).toUpperCase() + label.slice(1)).trim())
-              .slice(0, 80)
-              .join('')
+          : projectName(project, snapshot.sources[0]?.text ?? text, view.deliverables[0]?.claim)
         const meta = {
           id: sample ? 'project:' + crypto.randomUUID() : data.state.project.id,
           title,

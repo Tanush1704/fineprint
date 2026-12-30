@@ -38,10 +38,13 @@ export function serialize(data: Backup) {
 export async function validate(text: string) {
   if (new Blob([text]).size > limit) throw Error('Backup exceeds 4 MiB.')
   const response = await fetch('/scope/open', {
+    signal: AbortSignal.timeout(115000),
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: text,
   })
+  if (response.status === 429 || response.status >= 500)
+    throw Error('Project validation is temporarily unavailable. Keep your backup and retry shortly.')
   if (!response.ok)
     throw Error('Invalid or incompatible Fineprint backup. Check version, file size and evidence.')
   const { backup, workspace } = (await response.json()) as { backup: Backup; workspace: Workspace }

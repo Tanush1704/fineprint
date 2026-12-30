@@ -21,7 +21,7 @@ async function get<T>(url: string, body?: unknown, record?: (usage: Meter) => vo
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(115000),
   })
   const data = await response.json().catch(() => null)
   if (data?.usage) record?.(data.usage)
@@ -35,6 +35,8 @@ async function get<T>(url: string, body?: unknown, record?: (usage: Meter) => vo
   return data
 }
 function message(e: unknown) {
+  if (e instanceof Error && e.name === 'TimeoutError')
+    return 'The service timed out. Keep your draft and retry shortly.'
   return e instanceof TypeError
     ? 'Cannot reach the server. Check the connection and retry.'
     : e instanceof Error
@@ -1088,7 +1090,7 @@ function App() {
           </label>
           <div className="submit">
             <small>
-              Sent to the configured AI provider.
+              Live analysis sends text to the AI provider.
               <br />
               Remove sensitive details first.
             </small>
@@ -1104,7 +1106,7 @@ function App() {
           )}
           {err && <p role="alert">{err}</p>}
           <p className="privacy">
-            Saved locally without encryption. Back up projects before clearing browser data.
+            Saved locally without encryption. Project data goes to the server for validation and changes. Back up before clearing browser data.
           </p>
           <div className="samples">
             <span>Synthetic demos</span>

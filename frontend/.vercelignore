@@ -1,0 +1,7 @@
+.env*
+test-results
+playwright-report
+node_modules
+dist
+e2e
+*.log

@@ -1,0 +1,106 @@
+import { createHmac, randomUUID } from 'node:crypto'
+import { isIP } from 'node:net'
+
+const MiB = 1024 * 1024
+const routes = new Map([
+  ['verified', ['/analyse/verified', 24576]],
+  ['reply', ['/scope/reply', 4 * MiB]],
+  ['open', ['/scope/open', 4 * MiB]],
+  ...['edit', 'ripple', 'interpretations'].map(name => [name, ['/scope/' + name, MiB]]),
+])
+
+// One atomic admission across all Vercel instances. Reserve worst-case provider
+// attempts (initial extraction, retry and advisory). Never send text to Redis.
+export const budget = `
+local now = tonumber(ARGV[1])
+local cost = tonumber(ARGV[2])
+local windows = {60000, 60000, 60000, 86400000}
+local caps = {90, 6, 6, 40}
+local n = cost > 0 and 4 or 1
+for i=1,n do
+  redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', now-windows[i])
+  if redis.call('ZCARD', KEYS[i]) + (i == 1 and 1 or cost) > caps[i] then return 0 end
+end
+for i=1,n do
+  for j=1,(i == 1 and 1 or cost) do
+    redis.call('ZADD', KEYS[i], now, ARGV[3]..':'..j)
+  end
+  redis.call('PEXPIRE', KEYS[i], windows[i]+1000)
+end
+return 1`
+
+async function admit(env, ip, cost) {
+  const url = env.UPSTASH_REDIS_REST_URL
+  const token = env.UPSTASH_REDIS_REST_TOKEN
+  if (!/^https:\/\/[a-z0-9-]+\.upstash\.io$/.test(url) || !token) throw Error()
+  const id = createHmac('sha256', env.FINEPRINT_GATEWAY_KEY).update(ip).digest('hex')
+  const prefix = '{fineprint}:'
+  const keys = ['requests:' + id, 'ai:' + id, 'minute', 'day'].map(k => prefix + k)
+  const response = await fetch(url, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000),
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['EVAL', budget, 4, ...keys, Date.now(), cost, randomUUID()]),
+  })
+  if (!response.ok) throw Error()
+  const { result } = await response.json()
+  if (result !== 1 && result !== 0) throw Error()
+  return result === 1
+}
+
+export default async function gateway(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  const fail = (code, detail) => res.status(code).json({ detail })
+  const route = req.query.route
+  const health = route === 'health'
+  if (!health && !routes.has(route)) return fail(404, 'Unknown operation.')
+  if (req.method !== (health ? 'GET' : 'POST')) return fail(405, 'Wrong method.')
+  const { FINEPRINT_BACKEND: base, FINEPRINT_ORIGIN: origin, FINEPRINT_GATEWAY_KEY: key } = process.env
+  if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(base)) return fail(503, 'Service unavailable.')
+  const [path, limit] = health ? ['/health', 0] : routes.get(route)
+  let body
+  const headers = {}
+  if (!health) {
+    if (!/^https:\/\/[a-z0-9.-]+$/.test(origin) || !key || key.length < 32)
+      return fail(503, 'Gateway unavailable.')
+    if (req.headers.origin !== origin || req.headers.host !== new URL(origin).host)
+      return fail(403, 'Access denied.')
+    if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+      return fail(415, 'Send JSON.')
+    const ip = req.headers['x-vercel-forwarded-for']
+    if (!isIP(ip || '')) return fail(403, 'Unknown client.')
+    try {
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += Buffer.byteLength(chunk)
+        if (size > limit) return fail(413, 'Project or message too large.')
+        chunks.push(Buffer.from(chunk))
+      }
+      body = Buffer.concat(chunks)
+      const data = JSON.parse(body.toString('utf8'))
+      const cost = route === 'verified' ? 3 :
+        (route === 'reply' && data.action === 'analyse') ||
+        (route === 'interpretations' && data.action === 'explore') ? 1 : 0
+      if (!await admit(process.env, ip, cost))
+        return fail(429, 'Shared limit reached. Retry later or open a labelled synthetic demo.')
+    } catch (error) {
+      return error instanceof SyntaxError ? fail(400, 'Invalid data.') : fail(503, 'Gateway busy. Retry later.')
+    }
+    headers['Content-Type'] = 'application/json'
+    headers.Origin = origin
+    headers['X-Fineprint-Gateway'] = key
+  }
+  try {
+    const upstream = await fetch(base + path, {
+      method: req.method, headers, body, redirect: 'error', signal: AbortSignal.timeout(105000),
+    })
+    if (!upstream.headers.get('content-type')?.startsWith('application/json'))
+      return fail(503, 'Server starting. Retry shortly.')
+    const data = await upstream.json()
+    if (health) return upstream.ok && data.status === 'ok' ? res.status(200).json({status:'ok'}) : fail(503, 'Unavailable.')
+    if (!upstream.ok && typeof data.detail !== 'string') return fail(502, 'Request failed. Retry later.')
+    return res.status(upstream.status).json(data)
+  } catch {
+    return fail(503, 'Server unavailable or starting. Keep your draft and retry shortly.')
+  }
+}

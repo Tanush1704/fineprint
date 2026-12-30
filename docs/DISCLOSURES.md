@@ -58,3 +58,15 @@ Codex investigated manual review screenshots and two supplied follow-ups, develo
 ## CP-11.2
 
 Codex assisted with the React and CSS redesign, SVG geometry, browser automation, recording and documentation. Inter Variable is bundled locally through @fontsource-variable/inter (OFL-1.1). Lucide React supplies interface icons (ISC). Playwright used its local FFmpeg recorder for the Chrome capture. Fresh Groq verification used a synthetic florist conversation. Visual fixtures are synthetic and do not represent human testing.
+
+## CP-11.3
+
+Codex assisted with frontend implementation, browser interaction tests, captures and review notes. No new dependencies. One Groq analysis of the supplied jewellery request was reused locally for viewport checks. Client text, private captures and provider payloads are excluded from Git. The published screenshots and recording use synthetic data. See [verification](CP-11.3-VERIFICATION.md).
+
+## CP-11.4
+
+Codex assisted with verification grammar, question ranking, contextual replies, queue UI, regression tests and documentation. Two fresh Groq extractions of the supplied request and local replays were used. Test answers were scripted. No new libraries or external services. See [verification](CP-11.4-VERIFICATION.md).
+
+### CP-11.4 project naming patch
+
+Codex assisted with a local title fallback and regression tests. The frontend reads the initial request and verified deliverable from the existing response. Naming adds no provider calls or dependencies. Manual titles and saved projects retain their names.

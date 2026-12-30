@@ -278,6 +278,8 @@ def stamp():
 
 
 class Redline(Record):
+    question_id: Text | None = Field(default=None, exclude_if=lambda v: v is None)
+    question_text: Text | None = Field(default=None, exclude_if=lambda v: v is None)
     id: Text
     kind: Literal[
         "Addition",

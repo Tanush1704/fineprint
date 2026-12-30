@@ -311,7 +311,7 @@ test('synthetic creation generates a title and recovers folds, evidence and all 
   await p.getByLabel('Client request').fill(sample.state.revisions[0].snapshot.sources[0].text)
   await b(p, 'Analyse request').click()
   await saved(p)
-  await expect(p.locator('header .project')).toHaveText('Catalogue')
+  await expect(p.locator('header .project')).toHaveText('Willow Bakery')
   await p.getByLabel('Collapse Online ordering').click()
   await p.getByLabel('Catalogue, Confirmed').click()
   await saved(p)
@@ -379,4 +379,42 @@ test('imported markup remains text in the workspace and Markdown', async ({ page
   const markdown = await download(p, 'Download Markdown')
   expect(markdown).toContain('&lt;img')
   expect(markdown).not.toContain('<img')
+})
+
+test('brand title works without a confirmed output and a rename survives reopening', async ({
+  page: p,
+}) => {
+  const sample = await (await p.request.get('/synthetic-mixed.json')).json()
+  const source = sample.state.revisions[0].snapshot.sources[0]
+  source.text += ' Our project is called Pine Studio.'
+  sample.workspace.deliverables = []
+  let calls = 0
+  await p.route('**/analyse/verified', (r) => {
+    calls++
+    return r.fulfill({ json: sample })
+  })
+  await p.goto('/')
+  await p.getByLabel('Client request').fill(source.text)
+  await b(p, 'Analyse request').click()
+  await saved(p)
+  await expect(p.locator('header .project')).toHaveText('Pine Studio')
+  await expect(p.locator('.root-label')).toHaveText('Pine Studio')
+  await b(p, 'Document').click()
+  await expect(p.locator('h1:visible').filter({ hasText: 'Pine Studio' }).first()).toBeVisible()
+  await menu(p)
+  expect(await download(p, 'Download Markdown')).toContain('# Pine Studio')
+  expect((await backup(p)).state.project.title).toBe('Pine Studio')
+  await menu(p)
+  await projects(p)
+  await expect(p.locator('.projectrow')).toContainText('Pine Studio')
+  p.once('dialog', (d) => d.accept('Pine launch'))
+  await p.getByLabel('Project actions').first().click()
+  await p.getByText('Rename', { exact: true }).click()
+  await expect(p.locator('.projectrow')).toContainText('Pine launch')
+  await p.locator('.openproject').click()
+  await expect(p.locator('header .project')).toHaveText('Pine launch')
+  await p.reload()
+  await saved(p)
+  await expect(p.locator('header .project')).toHaveText('Pine launch')
+  expect(calls).toBe(1)
 })

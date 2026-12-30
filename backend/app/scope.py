@@ -392,6 +392,41 @@ def prompt_for(r):
         for e in r.evidence
     ):
         return None
+    if (
+        r.origin == "Client"
+        or r.classification == "Missing"
+        or r.category == "ambiguity"
+    ):
+        trigger = key(label)
+        if trigger.startswith("possible later: "):
+            return f"Should we include {label.split(': ', 1)[1]} at launch? (1) Yes (2) Defer (3) Exclude"
+        if "budget" in trigger or re.search(r"[₹$£€]\s*\d", label):
+            amount = re.search(r"(?:[₹$£€]|INR |USD )\s*[0-9,]+", label, re.IGNORECASE)
+            value = amount[0] if amount else "the budget"
+            if "limit undecided" in trigger:
+                return f"For the revised budget of {value}, should we use a strict limit or a flexible estimate?"
+            return f"Is {value} a strict limit or a flexible estimate?"
+        if re.search(r"\bpayments?\b", trigger) and not trigger.startswith(
+            ("we might", "we may", "i may", "i might")
+        ):
+            if trigger in {"online payments", "online payment"}:
+                return "Should customers be able to pay online?"
+            return "How should customers pay, for example on delivery or online?"
+        if trigger in {
+            "online ordering",
+            "order method",
+            "ordering method",
+            "ordering methods",
+        }:
+            return (
+                "Should customers complete checkout on the site or submit an enquiry?"
+            )
+        if re.search(
+            r"\b(design|premium|minimal|luxurious|elegant|modern|polished)\b", trigger
+        ):
+            return "Which visual direction should guide the design, for example monochrome or colourful?"
+        if r.category == "deadline" and "end of" in trigger:
+            return f"Which exact date and year should we use for “{label}”?"
     if r.category in {"ambiguity", "deadline"}:
         trigger = key(label)
         if r.category == "deadline" and re.search(r"\d", trigger):
@@ -425,7 +460,9 @@ def prompt_for(r):
         if r.category == "responsibility":
             return f"Who will handle “{label[:90]}”?"
         return f"Could you clarify “{label[:90]}”?"
-    return f"What do you mean by “{label[:90]}”?"
+    if r.category == "responsibility":
+        return f"Who should provide {label[:80]}, and when?"
+    return f"What should be included for “{label[:80]}” at launch, and what can wait?"
 
 
 def rank(graph, removed=None):
@@ -486,6 +523,13 @@ def rank(graph, removed=None):
             used_ids.add(generated)
             choices = [(generated, prompt_for(r))]
         for qid, text in choices:
+            if text and any(
+                line.target == rid
+                and line.outcome == "Held"
+                and line.verification.startswith("Answer unclear")
+                for line in graph.state.revisions[-1].redlines
+            ):
+                text = f"Still open · {text} Please give one concrete choice or describe what should happen."
             if text and key(text) in answered and r.classification != "Conflict":
                 continue
             if not text:
@@ -516,6 +560,7 @@ def rank(graph, removed=None):
         consequential = any(
             r.category
             in {"deliverable", "feature", "scope", "constraint", "responsibility"}
+            or re.search(r"\b(budget|payment|payments|ordering)\b", key(r.claim))
             for r in roots
         )
         scope = 2 if conflict or consequential or downstream else 1

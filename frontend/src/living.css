@@ -1,0 +1,319 @@
+@media screen {
+  .desk {
+    position: relative;
+  }
+  .desk.withRail {
+    grid-template-columns: clamp(250px, 19vw, 278px) minmax(0, 1fr) var(--inspector);
+  }
+  .scopeRail {
+    background: #121722;
+    border-right: 1px solid #262e3b;
+    overflow: auto;
+    min-height: 0;
+    padding: 20px 12px;
+    scrollbar-width: thin;
+    scrollbar-color: #384358 transparent;
+  }
+  .scopeRail .matches section {
+    padding: 0;
+    border: 0;
+  }
+  .scopeTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 16px 12px;
+    text-transform: uppercase;
+    color: #99a6bb;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    font-weight: 620;
+  }
+  .summary .groupHead {
+    width: 100%;
+    font-size: 13px;
+    gap: 10px;
+    padding: 15px 10px;
+    color: #e2e8f2;
+    --tone: var(--mint);
+  }
+  .summary > div:nth-child(2) .groupHead {
+    --tone: var(--amber);
+  }
+  .summary > div:nth-child(3) .groupHead {
+    --tone: #b8b6e4;
+  }
+  .groupHead strong {
+    margin-left: auto;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .groupHead strong,
+  .groupHead svg:first-child {
+    color: var(--tone);
+  }
+  .groupHead svg:last-child {
+    color: #95a1b6;
+  }
+  .groupHead[aria-expanded='true'] {
+    background: #1c2532;
+  }
+  .groupHead[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .matches {
+    padding: 2px 2px 14px 13px;
+    overflow-wrap: anywhere;
+  }
+  .matches h3 {
+    color: #9baac0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.075em;
+    font-weight: 550;
+    margin: 17px 0 5px 6px;
+  }
+  .matches small {
+    display: block;
+    margin: 10px 6px;
+  }
+  .matches button {
+    width: 100%;
+    padding: 7px 5px;
+    line-height: 1.42;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 425;
+    gap: 8px;
+  }
+  .matches button[aria-current='true'] {
+    color: var(--green);
+    background: #69cfff0c;
+  }
+  .branchTools {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .keymap {
+    position: relative;
+  }
+  .keymap summary {
+    padding: 8px;
+    border-radius: 7px;
+  }
+  .keymap > div {
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    top: 100%;
+    background: #1a2230;
+    border: 1px solid #334050;
+    padding: 10px 16px;
+    border-radius: 12px;
+    min-width: 190px;
+    max-height: 46dvh;
+    overflow: auto;
+    box-shadow: 0 8px 30px #0004;
+  }
+  .keymap span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .desk .toolbar {
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 15px 0;
+  }
+  .desk .toolbar .fit {
+    margin-left: 0;
+  }
+  .desk .railToggle:has(+ .modes) {
+    margin-right: 0;
+  }
+  .desk.withRail .railToggle {
+    display: none;
+  }
+  .map .hit {
+    stroke: transparent;
+    stroke-width: 20;
+    vector-effect: non-scaling-stroke;
+    fill: none;
+    cursor: pointer;
+    pointer-events: stroke;
+  }
+  .map .limb {
+    pointer-events: none;
+  }
+  .ending {
+    color: #a8b5c9;
+  }
+  .ending[data-kind='Confirmed'] {
+    color: #8ce0ba;
+  }
+  .ending[data-kind='Unclear'],
+  .ending[data-kind='Missing'],
+  .ending[data-kind='Conditional'] {
+    color: #e7bb77;
+  }
+  .ending[data-kind='Needs review'] {
+    color: #beb9ed;
+  }
+  .ending[data-kind='Conflict'] {
+    color: #ff9388;
+  }
+  .ending[data-kind='Proposal'] {
+    color: #8cbcf5;
+  }
+  .ending[data-kind='Inactive'] {
+    color: #8791a3;
+  }
+  .ending[data-kind='Junction'] {
+    color: #b4c1d2;
+  }
+  .ending[data-kind] path,
+  .leaf .ending[data-kind] path {
+    stroke: currentColor;
+    fill: #121824;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: none;
+    stroke-width: 1.7;
+  }
+  .ending[data-kind='Confirmed'] path,
+  .ending[data-kind='Conflict'] path,
+  .leaf .ending:is([data-kind='Confirmed'], [data-kind='Conflict']) path {
+    fill: currentColor;
+  }
+  .ending[data-kind] circle {
+    fill: currentColor;
+  }
+  .ending[data-kind='Confirmed'] path.vein,
+  .leaf .ending[data-kind='Confirmed'] path.vein {
+    stroke: #25554c;
+    stroke-width: 1.3;
+    fill: none;
+  }
+  .ending[data-kind='Missing'] path,
+  .leaf .ending[data-kind='Missing'] path {
+    stroke-dasharray: 3 3;
+  }
+  .ending[data-kind='Junction'] path,
+  .leaf .ending[data-kind='Junction'] path {
+    fill: none;
+  }
+  .desk.withRail:has(aside) .toolbar .fit span {
+    display: none;
+  }
+  .desk.withRail:has(aside) .toolbar {
+    gap: 4px;
+  }
+  .desk .next {
+    gap: 2px 5px;
+  }
+  .desk .next .pager {
+    min-width: max-content;
+  }
+  @media (max-width: 900px) {
+    .desk.withRail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .scopeRail {
+      position: absolute;
+      z-index: 12;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: min(290px, 87vw);
+      box-shadow: 12px 0 44px #0008;
+    }
+    .desk.withRail .railToggle {
+      display: flex;
+    }
+  }
+  @media (max-width: 640px) {
+    .desk .toolbar {
+      padding: 3px 9px 0;
+      gap: 2px;
+    }
+    .desk .toolbar label {
+      order: 0;
+      margin-left: auto;
+    }
+    .desk .toolbar .branchTools {
+      margin-left: 0;
+    }
+    .desk .toolbar button,
+    .keymap summary {
+      padding: 6px;
+    }
+    .desk .toolbar .fit {
+      margin-left: auto;
+    }
+    .keymap > div {
+      left: 0;
+      right: auto;
+    }
+    .desk .next {
+      gap: 0;
+    }
+  }
+}
+@media screen {
+  .treePort {
+    height: 100%;
+    overflow: hidden;
+  }
+  .treePort.tall {
+    overflow-y: auto;
+    height: calc(100% - 48px);
+    scrollbar-width: thin;
+    scrollbar-color: #45536a transparent;
+    overscroll-behavior: contain;
+  }
+  .treePort.tall .map {
+    touch-action: pan-y;
+  }
+  .map .hit {
+    stroke-width: 22;
+  }
+  .map .limb.hot {
+    stroke-width: 2.2;
+  }
+  .map .leaf .ending[data-kind='Conflict'] path {
+    stroke-width: 1;
+  }
+  .desk .toolbar .branchTools button {
+    justify-content: center;
+  }
+  .desk .scopeRail .matches button:focus-visible {
+    outline-offset: 0;
+  }
+  @media (max-width: 640px) {
+    .desk .toolbar .branchTools {
+      order: 5;
+      margin-left: 0;
+    }
+    .desk .toolbar .fit,
+    .desk .toolbar button[aria-label='Open inspector'] {
+      order: 6;
+      margin-left: 0;
+    }
+    .desk .toolbar label {
+      margin-left: auto;
+    }
+
+    .desk .toolbar .fit {
+      margin-left: auto;
+    }
+    .desk .toolbar .branchTools .keymap > div {
+      position: fixed;
+      top: 24dvh;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+  }
+}

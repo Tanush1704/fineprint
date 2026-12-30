@@ -1,3 +1,4 @@
+import { projectName } from './projectName'
 import { confirmedItems, reviewItems } from './brief'
 import { Projects } from './Projects'
 import { ExportMenu } from './ExportMenu'
@@ -10,10 +11,13 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ProjectState, Workspace, Ripple } from './domain.generated'
 import { indexTree, status } from './layout'
-import { Tree, Icon, Leaf } from './Tree'
+import { Tree, Icon } from './Tree'
+import { Leaf } from './Endings'
 import { matchesEvidence } from './evidence'
 import '@fontsource-variable/inter'
 import {
+  PanelLeft,
+  ChevronDown,
   GitFork,
   FileText,
   History,
@@ -27,6 +31,7 @@ import {
 } from 'lucide-react'
 import './style.css'
 import './graphite.css'
+import './living.css'
 
 type Result = { workspace: Workspace; state: ProjectState }
 const sampleNames = ['mixed', 'crowded']
@@ -95,6 +100,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const [review, setReview] = useState(prefs?.review ?? false)
   const [reply, setReply] = useState(prefs?.reply ?? '')
   const [questionVersion, setQuestionVersion] = useState(prefs?.questionVersion ?? 0)
+  const [activeQuestion, setActiveQuestion] = useState(prefs?.activeQuestion)
+  const [feedback, setFeedback] = useState('')
+  const [amending, setAmending] = useState(false)
   const [replyError, setReplyError] = useState('')
   const [usage, setUsage] = useState<Meter>()
   const numbered = /^\s*\d{1,3}[.):-]\s+/m.test(reply)
@@ -118,6 +126,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     const media = matchMedia('(max-width: 900px)')
     const adjust = () => {
       setCompact(media.matches)
+      setDrawer(false)
+      setPreview(null)
+      setFilter(null)
       if (media.matches) setPanel(false)
     }
     media.addEventListener('change', adjust)
@@ -200,6 +211,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       selected,
       reply,
       questionVersion,
+      activeQuestion,
     }
   const backup = pack(head.state, demo, livePrefs.current!)
   const local = useSave(backup, head.workspace.open_decisions, data.row)
@@ -221,9 +233,13 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   }
   const runReply = async (action: ReplyAction, target = '', revision = 0) => {
     if (lock.current) return
-    setPanel(true)
+    setDrawer(false)
+    setFeedback('')
+    if (action !== 'analyse' || draft) {
+      setPanel(true)
+      setReview(true)
+    }
     if (action !== 'inspect') setTimeline(false)
-    setReview(true)
     setReplyError('')
     if (draft) {
       setReplyError('Finish your brief edit first.')
@@ -241,6 +257,15 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           version: head.state.version,
           action,
           target,
+          question:
+            action === 'analyse' && question
+              ? {
+                  id: question.id,
+                  requirement_id: question.motivating_ids[0],
+                  text: question.text,
+                  version: head.state.version,
+                }
+              : undefined,
           revision: action === 'analyse' && numbered ? questionVersion : revision,
           text: action === 'analyse' ? reply : '',
         },
@@ -275,13 +300,24 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
       if (action === 'analyse') {
         setReply('')
         setQuestionVersion(0)
-      }
+        setAmending(false)
+        const lines = next.state.revisions.at(-1)?.redlines ?? []
+        const same = next.workspace.questions.some((q) => q.id === question?.id)
+        setActiveQuestion(same ? question?.id : undefined)
+        if (lines.length && lines.every((l) => l.question_id && l.outcome !== 'Pending')) {
+          const held = lines.find((l) => l.outcome === 'Held')
+          setFeedback(held?.verification ?? (same ? lines[0].verification : 'Answer saved'))
+          setRipple(null)
+          return
+        }
+      } else if (!historic) setActiveQuestion(undefined)
       if (action === 'restore') setUsage(undefined)
       setReview(true)
       setPanel(true)
       setRipple(null)
-      setBranches(new Set())
       const rev = next.state.revisions.at(-1)!
+      if (rev.redlines?.length && rev.redlines.every((l) => l.question_id)) return
+      setBranches(new Set())
       const id =
         rev.redlines?.find((l) => l.id === target)?.target ??
         rev.redlines?.[0]?.target ??
@@ -294,6 +330,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
         setUnfold(null)
       }
     } catch (e) {
+      setPanel(true)
+      setReview(true)
       setReplyError(message(e))
     } finally {
       lock.current = false
@@ -361,10 +399,39 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const impact = ripple?.changed_id === selected ? ripple : null
   const links = view.links.filter((l) => l.source === selected || l.target === selected)
 
-  const [step, setStep] = useState(0)
+  const [rail, setRail] = useState(true)
+  const [drawer, setDrawer] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
+  const railToggle = useRef<HTMLButtonElement>(null)
+  const railOpen = !full && (compact ? drawer : rail)
+  const reviewIds = useMemo(() => new Set(reviews.map((n) => n.id)), [reviews])
+  function hideRail() {
+    if (compact) setDrawer(false)
+    else setRail(false)
+    setPreview(null)
+    setFilter(null)
+    railToggle.current?.focus()
+  }
+  const step = Math.max(
+    0,
+    view.questions.findIndex((q) => q.id === activeQuestion),
+  )
+  const complete =
+    !archive &&
+    !view.partial &&
+    !pending &&
+    !view.open_decisions &&
+    !reviewCount &&
+    !changes.some((l) => l.outcome === 'Held')
+  const navigateQuestion = (index: number) => {
+    setFeedback('')
+    setWhy(false)
+    setActiveQuestion(view.questions[index]?.id)
+  }
   const [filter, setFilter] = useState<number | null>(null)
   useEffect(() => {
-    setStep(0)
+    setPreview(null)
+
     setFilter(null)
     setWhy(false)
   }, [view])
@@ -390,7 +457,32 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     },
     { name: 'Needs review', icon: ScanEye, rows: reviews.map((n) => [n.id]) },
   ]
-  const matching = filter === null ? null : groups[filter].rows.flat()
+  const matching = preview || !railOpen || filter === null ? null : groups[filter].rows.flat()
+  const sections = new Map<string, { ids: readonly string[]; decision: number }[]>()
+  if (filter !== null)
+    groups[filter].rows.forEach((ids, decision) => {
+      const node = index.get(ids[0])!
+      let parent = node.parent_id ? index.get(node.parent_id) : null
+      while (parent?.parent_id && parent.parent_id !== view.root_id)
+        parent = index.get(parent.parent_id)
+      const category = node.requirement?.category ?? 'Scope'
+      const labels: Record<string, string> = {
+        feature: 'Capabilities',
+        responsibility: 'Responsibilities',
+        deadline: 'Dates',
+        constraint: 'Constraints',
+        deliverable: 'Deliverables',
+      }
+      const name =
+        parent && parent.id !== view.root_id
+          ? parent.label
+          : Object.hasOwn(labels, category)
+            ? labels[category]
+            : category[0].toUpperCase() + category.slice(1)
+      const rows = sections.get(name) ?? []
+      rows.push({ ids, decision })
+      sections.set(name, rows)
+    })
   const closePanel = () => {
     setPanel(false)
     select(null)
@@ -399,6 +491,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   }
 
   const show = (id: string) => {
+    setDrawer(false)
     if (busy) return
     setReview(false)
     setUnfold(null)
@@ -413,6 +506,8 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     if (lock.current) return
     setFilter(null)
     setReview(false)
+    setDrawer(false)
+    setPreview(null)
     setFull(doc)
     setPanel(!doc && !!draft)
     setEvidence(false)
@@ -476,16 +571,38 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
     />
   )
   const tabs = (
-    <div className="modes">
-      <button aria-pressed={!full} onClick={() => switchView(false)}>
-        <GitFork size={16} />
-        Tree
-      </button>
-      <button aria-pressed={full} onClick={() => switchView(true)}>
-        <FileText size={16} />
-        Document
-      </button>
-    </div>
+    <>
+      {!full && (
+        <button
+          ref={railToggle}
+          className="railToggle"
+          aria-expanded={railOpen}
+          aria-label={railOpen ? 'Collapse project scope' : 'Open project scope'}
+          title="Project scope"
+          onClick={() => {
+            if (railOpen) hideRail()
+            else if (compact) {
+              setDrawer(true)
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLButtonElement>('.scopeRail button')?.focus(),
+              )
+            } else setRail(true)
+          }}
+        >
+          <PanelLeft size={17} />
+        </button>
+      )}
+      <div className="modes">
+        <button aria-pressed={!full} onClick={() => switchView(false)}>
+          <GitFork size={16} />
+          Tree
+        </button>
+        <button aria-pressed={full} onClick={() => switchView(true)}>
+          <FileText size={16} />
+          Document
+        </button>
+      </div>
+    </>
   )
   const earlier = useMemo(
     () =>
@@ -505,7 +622,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
   const resize = (v: number) => setWidth(Math.max(23, Math.min(49, v)))
   return (
     <div
-      className="desk"
+      className={railOpen ? 'desk withRail' : 'desk'}
       style={{ '--inspector': panel ? width + '%' : '0px' } as React.CSSProperties}
     >
       <header inert={panel && compact}>
@@ -566,6 +683,107 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           {local.status}
         </div>
       )}
+      {railOpen && (
+        <nav
+          aria-label="Project scope"
+          className="scopeRail"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') hideRail()
+          }}
+          onBlur={(e) => {
+            if (
+              compact &&
+              e.relatedTarget &&
+              !e.currentTarget.contains(e.relatedTarget) &&
+              e.relatedTarget !== railToggle.current
+            ) {
+              setDrawer(false)
+              setFilter(null)
+              setPreview(null)
+            }
+          }}
+        >
+          <div className="scopeTitle">
+            Project scope
+            <button title="Hide sidebar" aria-label="Hide sidebar" onClick={hideRail}>
+              <PanelLeft size={16} />
+            </button>
+          </div>
+          <div className="summary">
+            {groups.map(({ name, rows, icon: Symbol }, i) => (
+              <div key={name}>
+                <button
+                  className="groupHead"
+                  aria-expanded={filter === i}
+                  onClick={() => {
+                    setPreview(null)
+                    setFilter(filter === i ? null : i)
+                  }}
+                >
+                  <Symbol size={16} />
+                  {name}
+                  <strong>{rows.length}</strong>
+                  <ChevronDown size={14} />
+                </button>
+                {filter === i && (
+                  <div className="matches">
+                    {[...sections].map(([group, entries]) => (
+                      <section key={group}>
+                        <h3>{group}</h3>
+                        {entries.map(({ ids, decision }) => (
+                          <div key={decision}>
+                            {i === 1 &&
+                              (ids.length > 1 ||
+                                view.decisions.some(
+                                  (other, j) =>
+                                    j !== decision && other.requirement_ids[0] === ids[0],
+                                )) && <small>{view.decisions[decision].text}</small>}
+                            {ids.map((id) => {
+                              const node = index.get(id)!
+                              return (
+                                <button
+                                  key={id}
+                                  aria-current={id === selected}
+                                  onPointerMove={(e) => {
+                                    if (e.pointerType === 'mouse') setPreview(id)
+                                  }}
+                                  onPointerLeave={() => setPreview(null)}
+                                  onFocus={() => setPreview(id)}
+                                  onBlur={() => setPreview(null)}
+                                  onClick={() => {
+                                    setPreview(null)
+                                    if (compact) {
+                                      setDrawer(false)
+                                      setFilter(null)
+                                    }
+                                    show(id)
+                                    setReveal((v) => v + 1)
+                                  }}
+                                >
+                                  <svg
+                                    width="22"
+                                    height="22"
+                                    viewBox="-13 -13 26 26"
+                                    aria-hidden="true"
+                                  >
+                                    <Leaf node={node} review={reviewIds.has(id)} />
+                                  </svg>
+                                  {node.label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </section>
+                    ))}
+                    {!rows.length && <small>No items in this group</small>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </nav>
+      )}
       <div inert={panel && compact} className={full ? 'left reading' : 'left'}>
         {full && (
           <div className="toolbar">
@@ -589,49 +807,9 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
           <div className="paper">{brief}</div>
         ) : (
           <>
-            <div className="summary" aria-label="Project summary">
-              {groups.map(({ name, rows, icon: Symbol }, i) => (
-                <button
-                  key={name}
-                  aria-expanded={filter === i}
-                  onClick={() => {
-                    closePanel()
-                    setFilter(filter === i ? null : i)
-                  }}
-                >
-                  <Symbol size={17} />
-                  <strong>{rows.length}</strong>
-                  {name}
-                </button>
-              ))}
-            </div>
-            {filter !== null && (
-              <div className="matches">
-                {groups[filter].rows.map((ids, i) => (
-                  <div key={i}>
-                    {filter === 1 &&
-                      (ids.length > 1 ||
-                        view.decisions.some(
-                          (other, j) => j !== i && other.requirement_ids[0] === ids[0],
-                        )) && <small>{view.decisions[i].text}</small>}
-                    {ids.map((id) => (
-                      <button
-                        key={id}
-                        onClick={() => {
-                          setFilter(null)
-                          show(id)
-                          setReveal((v) => v + 1)
-                        }}
-                      >
-                        {index.get(id)?.label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-                {!matching?.length && <small>No items in this group</small>}
-              </div>
-            )}
             <Tree
+              preview={preview}
+              reviews={reviewIds}
               matching={matching}
               clear={() => {
                 setFilter(null)
@@ -673,7 +851,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <button
                     aria-label="Previous question"
                     disabled={!step}
-                    onClick={() => setStep(step - 1)}
+                    onClick={() => navigateQuestion(step - 1)}
                   >
                     <ChevronLeft size={16} />
                   </button>
@@ -683,18 +861,33 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <button
                     aria-label="Next question"
                     disabled={step >= view.questions.length - 1}
-                    onClick={() => setStep(step + 1)}
+                    onClick={() => navigateQuestion(step + 1)}
                   >
                     <ChevronRight size={16} />
                   </button>
                 </div>
               )}
-              <span>
-                {question?.text ??
-                  (view.partial
-                    ? 'Review the original request first.'
-                    : 'No client questions are ready.')}
+              <span aria-live="polite">
+                {pending ? (
+                  <strong>Review pending · </strong>
+                ) : feedback && !archive ? (
+                  <strong>{feedback} · </strong>
+                ) : null}
+                {complete
+                  ? 'All decisions resolved'
+                  : (question?.text ??
+                    (view.partial
+                      ? 'Review the original request first.'
+                      : 'No client questions are ready.'))}
               </span>
+              {complete && (
+                <>
+                  <button onClick={() => switchView(true)}>Review brief</button>
+                  {!amending && !reply && (
+                    <button onClick={() => setAmending(true)}>New client reply</button>
+                  )}
+                </>
+              )}
               {question && (
                 <>
                   <button className="why" aria-expanded={why} onClick={() => setWhy(!why)}>
@@ -737,56 +930,58 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
               </p>
             )}
 
-            <div className="reply">
-              {archive ? (
-                panel && review ? (
-                  <small>Viewing revision {state.version} · Read only</small>
+            {(!complete || amending || reply) && (
+              <div className="reply">
+                {archive ? (
+                  panel && review ? (
+                    <small>Viewing revision {state.version} · Read only</small>
+                  ) : (
+                    <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
+                      Restore v{state.version} as new
+                    </button>
+                  )
                 ) : (
-                  <button disabled={busy} onClick={() => runReply('restore', '', state.version)}>
-                    Restore v{state.version} as new
-                  </button>
-                )
-              ) : (
-                <>
-                  <div className="replyfield">
-                    <textarea
-                      aria-label="Client reply"
-                      rows={numbered ? 3 : 1}
-                      disabled={busy || saving}
-                      maxLength={4000}
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      placeholder="Paste a client reply…"
-                      title="Review sends the reply and relevant scope to your configured provider. Redact sensitive text."
-                    />
-                    {numbered && (
-                      <select
-                        aria-label="Original question version"
-                        value={questionVersion}
-                        disabled={busy}
-                        onChange={(e) => setQuestionVersion(Number(e.target.value))}
-                      >
-                        <option value={0}>Which question list?</option>
-                        {state.revisions.map((r) => (
-                          <option key={r.version} value={r.version}>
-                            v{r.version} · {r.event.reason}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <button
-                    disabled={busy || saving || (!pending && !reply.trim())}
-                    onClick={() =>
-                      pending ? (setReview(true), setPanel(true)) : runReply('analyse')
-                    }
-                  >
-                    <Icon name="send" />
-                    {busy ? 'Working…' : pending ? 'Review changes' : 'Review reply'}
-                  </button>
-                </>
-              )}
-            </div>
+                  <>
+                    <div className="replyfield">
+                      <textarea
+                        aria-label="Client reply"
+                        rows={numbered ? 3 : 1}
+                        disabled={busy || saving}
+                        maxLength={4000}
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        placeholder="Paste a client reply…"
+                        title="Review sends the reply and relevant scope to your configured provider. Redact sensitive text."
+                      />
+                      {numbered && (
+                        <select
+                          aria-label="Original question version"
+                          value={questionVersion}
+                          disabled={busy}
+                          onChange={(e) => setQuestionVersion(Number(e.target.value))}
+                        >
+                          <option value={0}>Which question list?</option>
+                          {state.revisions.map((r) => (
+                            <option key={r.version} value={r.version}>
+                              v{r.version} · {r.event.reason}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    <button
+                      disabled={busy || saving || (!pending && !reply.trim())}
+                      onClick={() =>
+                        pending ? (setReview(true), setPanel(true)) : runReply('analyse')
+                      }
+                    >
+                      <Icon name="send" />
+                      {busy ? 'Working…' : pending ? 'Review changes' : 'Review reply'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -878,7 +1073,7 @@ function Desk({ data, demo, back }: { data: Session; demo: boolean; back: () => 
                   <h3 className="claim">{current.label}</h3>
                   <div className="status">
                     <svg aria-hidden="true" width="21" height="21" viewBox="-12 -12 24 24">
-                      <Leaf node={current} />
+                      <Leaf node={current} review={reviewIds.has(current.id)} />
                     </svg>
                     {status(current)}
                     {current.requirement?.lifecycle === 'Proposed' ? ' · Proposed' : ''}
@@ -1139,7 +1334,7 @@ function App() {
         : await get<Result>('/analyse/verified', {
             text,
             source_id: 'request',
-            title: project.trim() || 'Untitled project',
+            title: project.trim() || 'Untitled Project',
           })
       const index = indexTree(data.workspace)
       if (
@@ -1173,16 +1368,10 @@ function App() {
         throw Error('Invalid workspace or source evidence.')
       let session: Session = { state: data.state, workspace: view }
       const duplicateDemo = sample && (await read(data.state.project.id).catch(() => undefined))
-      if (duplicateDemo || (!sample && !project.trim())) {
-        const label =
-          view.deliverables[0]?.claim ??
-          view.nodes.find((n) => n.requirement?.classification === 'Confirmed')?.label ??
-          'Untitled project'
+      if (duplicateDemo || !sample) {
         const title = sample
           ? data.state.project.title
-          : Array.from((label.charAt(0).toUpperCase() + label.slice(1)).trim())
-              .slice(0, 80)
-              .join('')
+          : projectName(project, snapshot.sources[0]?.text ?? text, view.deliverables[0]?.claim)
         const meta = {
           id: sample ? 'project:' + crypto.randomUUID() : data.state.project.id,
           title,

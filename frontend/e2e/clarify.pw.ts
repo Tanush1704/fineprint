@@ -40,13 +40,11 @@ test('question context survives reload, partial answers, completion and restore'
     },
   }
   await p.goto('/#projects')
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'brochure.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(data)),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'brochure.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(data)),
+  })
   const b = (name: string) => p.getByRole('button', { name, exact: true })
   const prompt = p.locator('.next > span')
   const submit = async (text: string, rid: string, version: number) => {
@@ -85,3 +83,62 @@ test('question context survives reload, partial answers, completion and restore'
   await expect(p.locator('.redline')).toContainText('Restored v1')
   await expect(prompt).toContainText('₹12,000')
 })
+
+for (const date of [
+  'The confirmed launch date for the Willow Bakery website is 12 May',
+  'January 15 2027',
+]) {
+  test('Willow Bakery completes all five decisions starting with ' + date, async ({ page: p }) => {
+    test.setTimeout(120000)
+    await p.goto(process.env.PUBLIC_WILLOW === '1' ? 'https://fineprint-tree.vercel.app/' : '/')
+    const button = (name: string) => p.getByRole('button', { name, exact: true })
+    await button('Willow Bakery').click()
+    const prompt = p.locator('.next > span')
+    const counts = p.locator('.groupHead strong')
+    await expect(counts.nth(1)).toHaveText('5')
+    async function send(action: string) {
+      const wait = p.waitForResponse('**/scope/reply', { timeout: 90000 })
+      await button(action).click()
+      const response = await wait
+      expect(response.status()).toBe(200)
+      const result = await response.json()
+      expect(result.usage).toBeNull()
+      return result
+    }
+    let remaining = 5
+    for (const [question, answer, id] of [
+      ['launch date', date, 'date'],
+      ['website copy', "I'll write it", 'content'],
+      ['payment methods', 'Cash on delivery', 'payment'],
+      ['order confirmation', 'Email', 'receipt'],
+      ['visual direction', 'Monochrome', 'design'],
+    ]) {
+      await expect(prompt).toContainText(question)
+      await p.getByLabel('Client reply').fill(answer)
+      let result = await send('Review reply')
+      const line = result.state.revisions.at(-1).redlines[0]
+      expect(line.target).toBe(id)
+      if (id === 'date')
+        expect(line.outcome).toBe(date.startsWith('January') ? 'Pending' : 'Accepted')
+      if (line.outcome === 'Pending') {
+        await expect(counts.nth(1)).toHaveText(String(remaining))
+        result = await send('Approve')
+      }
+      const node = result.workspace.nodes.find((n: { id: string }) => n.id === id)
+      expect(node.requirement.classification).toBe('Confirmed')
+      expect(node.requirement.evidence.at(-1).quote).toBe(answer)
+      if (id === 'date') expect(node.requirement.evidence).toHaveLength(3)
+      remaining--
+      expect(result.workspace.questions).toHaveLength(remaining)
+      await expect(counts.nth(1)).toHaveText(String(remaining))
+      await expect(counts.first()).toHaveText(String(9 - remaining))
+      await expect(p.locator('header .count')).toContainText(remaining + ' decision')
+    }
+    await expect(button('Review brief')).toBeVisible()
+    await expect(p.getByText('Saved locally', { exact: true })).toBeVisible()
+    await p.reload()
+    await button('Review brief').click({ timeout: 20000 })
+    await expect(p.locator('body')).toContainText(date.startsWith('January') ? date : '12 May')
+    await expect(p.locator('body')).toContainText('Client will write the website copy')
+  })
+}

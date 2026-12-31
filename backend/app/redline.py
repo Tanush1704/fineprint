@@ -635,7 +635,7 @@ def propose(g, source, prepared, batch):
     )
 
 
-def apply_lines(snap, lines):
+def apply_lines(snap, lines, title):
     reqs = {r.id: r for r in snap.requirements}
     options = {a.id: a for a in snap.alternatives}
     groups = {g.id: g for g in snap.groups}
@@ -652,7 +652,7 @@ def apply_lines(snap, lines):
             reqs[rid] = old.model_copy(update={"lifecycle": "Inactive"})
         else:
             answer = (
-                clarify.interpret(old, line.evidence.quote, line.question_text)
+                clarify.interpret(old, line.evidence.quote, line.question_text, title)
                 if old and line.question_text and line.kind == "Clarification"
                 else None
             )
@@ -801,21 +801,21 @@ def contextual(graph, source, prepared, active):
             return None
         rid = q.motivating_ids[0]
         old = graph.reqs[rid]
-        answer = clarify.interpret(old, text, q.text)
-        if not answer and not clarify.fragment(text):
+        answer = clarify.interpret(old, text, q.text, graph.state.project.title)
+        date_reply = (
+            clarify.date_topic(old, q.text)
+            and re.search(r"(?i)\b(?:launch|\d{1,4})\b", text)
+            and not re.search(
+                r"(?i)\b(?:add|remove|budget|price|cost|payment|delivery|ship|invoice)\b",
+                text,
+            )
+        )
+        if not answer and not date_reply and not clarify.fragment(text):
             return None
         effect = ripple(graph.state, rid)
         status = "Held"
         category = old.category
-        reason = (
-            "Answer unclear · specify the choice or name the requirement to change."
-        )
-        if "strict limit" in q.text:
-            reason = "Please specify a limit or estimate, or give the revised amount in the same currency."
-        elif "design" in q.text:
-            reason = (
-                "Please specify a visual preference, such as less text or monochrome."
-            )
+        reason = clarify.guidance(old, q.text)
         if answer:
             category = answer.category
             status = answer.outcome
@@ -939,7 +939,9 @@ async def process(cmd, factory):
             if lines:
                 reason = "Client reply"
         snap = snap.model_copy(update={"sources": (*snap.sources, source)})
-        snap = apply_lines(snap, [l for l in lines if l.outcome == "Accepted"])
+        snap = apply_lines(
+            snap, [l for l in lines if l.outcome == "Accepted"], state.project.title
+        )
         return commit(
             state,
             snap,
@@ -963,7 +965,7 @@ async def process(cmd, factory):
         raise Failure(409, "No matching pending change.")
     reject = cmd.action == "reject"
     if not reject:
-        snap = apply_lines(snap, chosen)
+        snap = apply_lines(snap, chosen, state.project.title)
     outcome = "Rejected" if reject else "Accepted"
     lines = tuple(
         l.model_copy(update={"outcome": outcome}) if l in chosen else l

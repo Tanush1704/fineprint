@@ -195,6 +195,12 @@ async def interpretations(request: Request, response: Response) -> split.Result:
         ) from None
 
 
+def require_reservation():
+    # No provider can be constructed on the deterministic gateway path.
+    raise Failure(428, "AI reservation required.")
+
+
+@app.post("/scope/reply-local")
 @app.post("/scope/reply")
 async def reply(request: Request, response: Response):
     from . import redline
@@ -210,7 +216,12 @@ async def reply(request: Request, response: Response):
             raise Failure(409, "Reply already being processed.")
         exploring.add(key)
         try:
-            state, usage = await redline.process(cmd, split_provider)
+            factory = (
+                require_reservation
+                if request.url.path == "/scope/reply-local"
+                else split_provider
+            )
+            state, usage = await redline.process(cmd, factory)
             return {"state": state, "workspace": workspace(state), "usage": usage}
         finally:
             exploring.discard(key)

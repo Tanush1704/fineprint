@@ -201,3 +201,101 @@ def test_only_gap_cited_for_compound_sentence():
             r.category == "feature" and r.classification == "Confirmed"
             for r in Graph(result.state).reqs.values()
         )
+
+
+def bakery():
+    import json
+    from pathlib import Path
+
+    from app.domain import ProjectState
+
+    fixture = (
+        Path(__file__).resolve().parents[2] / "frontend/public/synthetic-mixed.json"
+    )
+    return ProjectState.model_validate(json.loads(fixture.read_text())["state"])
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "12 May",
+        "May 12",
+        "5 May",
+        "The confirmed launch date for the Willow Bakery website is 12 May",
+    ],
+)
+def test_choose_existing_launch_date(choice):
+    s = bakery()
+    t = answer(s, "date", choice)
+    assert t.revisions[-1].redlines[0].outcome == "Accepted"
+    original = Graph(s).reqs["date"]
+    resolved = Graph(t).reqs["date"]
+    assert resolved.classification == "Confirmed"
+    assert resolved.evidence[:-1] == original.evidence
+    assert resolved.evidence[-1].quote == choice
+    assert workspace(t).open_decisions == 4
+    assert workspace(t).next_question.motivating_ids == ("content",)
+    assert Graph(step(t, "restore", revision=1)).reqs["date"] == original
+
+
+@pytest.mark.parametrize(
+    "replacement", ["January 15 2027", "January 15, 2027", "15 Jan 2027", "12 May 2027"]
+)
+def test_new_date_requires_approval(replacement):
+    s = bakery()
+    t = answer(s, "date", replacement)
+    line = t.revisions[-1].redlines[0]
+    assert line.outcome == "Pending"
+    assert Graph(t).reqs == Graph(s).reqs
+    assert Graph(step(t, "reject", target=line.id)).reqs == Graph(s).reqs
+    u = step(t, "approve", target=line.id)
+    assert Graph(u).reqs["date"].claim == "Launch date · " + replacement
+    assert len(Graph(u).reqs["date"].evidence) == 3
+    assert workspace(u).open_decisions == 4
+
+
+@pytest.mark.parametrize(
+    "ambiguous",
+    [
+        "5 May or 12 May",
+        "May 12?",
+        "Not 12 May",
+        "February 29 2027",
+        "15 January",
+        "12 May if approved",
+        "Launch date for another website is 12 May",
+    ],
+)
+def test_ambiguous_date_keeps_question_and_specific_help(ambiguous):
+    s = bakery()
+    t = answer(s, "date", ambiguous)
+    line = t.revisions[-1].redlines[0]
+    assert line.outcome == "Held"
+    assert "5 May or 12 May" in line.verification
+    assert Graph(t).reqs == Graph(s).reqs
+    assert context(t, "date")["text"] == context(s, "date")["text"]
+    assert workspace(answer(t, "date", "12 May")).open_decisions == 4
+
+
+def test_local_reply_never_uses_provider(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(
+        main, "split_provider", lambda: pytest.fail("unreserved inference")
+    )
+    client = TestClient(main.app)
+    s = bakery()
+    data = {
+        "state": s.model_dump(mode="json"),
+        "version": s.version,
+        "action": "analyse",
+        "question": context(s, "date"),
+        "text": "12 May",
+    }
+    response = client.post("/scope/reply-local", json=data)
+    assert response.status_code == 200
+    assert response.json()["usage"] is None
+    data["text"] = "Please add a new contact page."
+    assert client.post("/scope/reply-local", json=data).status_code == 428

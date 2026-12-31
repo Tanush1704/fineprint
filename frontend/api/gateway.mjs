@@ -68,7 +68,7 @@ export default async function gateway(req, res) {
   const key = (rawKey || '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
   if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(base)) return fail(503, 'Service unavailable.')
   const [path, limit] = health ? ['/health', 0] : routes.get(route)
-  let body, ip, cost
+  let body, ip, cost, contextual
   const reservation = randomUUID()
   const headers = {}
   if (!health) {
@@ -90,7 +90,8 @@ export default async function gateway(req, res) {
       }
       body = Buffer.concat(chunks)
       const data = JSON.parse(body.toString('utf8'))
-      cost = route === 'verified' ? 3 :
+      contextual = route === 'reply' && data.action === 'analyse' && !!data.question
+      cost = contextual ? 0 : route === 'verified' ? 3 :
         (route === 'reply' && data.action === 'analyse') ||
         (route === 'interpretations' && data.action === 'explore') ? 1 : 0
       if (!await account(process.env, ip, cost, reservation, key))
@@ -103,9 +104,19 @@ export default async function gateway(req, res) {
     headers['X-Fineprint-Gateway'] = key
   }
   try {
-    const upstream = await fetch(base + path, {
+    const forward = target => fetch(base + target, {
       method: req.method, headers, body, redirect: 'error', signal: AbortSignal.timeout(105000),
     })
+    // A distinct backend route cannot call a model, even during mixed-version
+    // deployments. Charge the ordinary request limit before either path.
+    let upstream = await forward(contextual ? '/scope/reply-local' : path)
+    if (contextual && upstream.status === 428) {
+      await upstream.body?.cancel()
+      cost = 1
+      if (!await account(process.env, ip, cost, reservation, key))
+        return fail(429, 'AI limit reached. Keep your draft and retry later.')
+      upstream = await forward(path)
+    }
     if (!upstream.headers.get('content-type')?.startsWith('application/json'))
       return fail(503, 'Server starting. Retry shortly.')
     const data = await upstream.json()

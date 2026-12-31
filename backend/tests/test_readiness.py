@@ -21,6 +21,7 @@ client = TestClient(app)
         "/analyse",
         "/analyse/verified",
         "/scope/reply",
+        "/scope/reply-local",
         "/scope/interpretations",
         "/scope/open",
         "/scope/edit",

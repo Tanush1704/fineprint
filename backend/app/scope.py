@@ -523,13 +523,6 @@ def rank(graph, removed=None):
             used_ids.add(generated)
             choices = [(generated, prompt_for(r))]
         for qid, text in choices:
-            if text and any(
-                line.target == rid
-                and line.outcome == "Held"
-                and line.verification.startswith("Answer unclear")
-                for line in graph.state.revisions[-1].redlines
-            ):
-                text = f"Still open · {text} Please give one concrete choice or describe what should happen."
             if text and key(text) in answered and r.classification != "Conflict":
                 continue
             if not text:

@@ -78,3 +78,7 @@ Codex assisted with production diagnostics, configuration whitespace handling an
 ### Branding patch
 
 Codex updated the wordmark and browser title and adapted the existing Lucide GitFork geometry for the transparent favicon. The SVG includes the Lucide ISC notice.
+
+### Launch date resolution
+
+Codex assisted with contextual date and short-answer handling, gateway quota accounting and Chrome checks on the existing Willow Bakery demo. The gateway first submits contextual answers to a provider-disabled route. Only a request that needs inference proceeds to the AI reservation step. No new external service or dependency.

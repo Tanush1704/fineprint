@@ -101,3 +101,26 @@ test('configuration padding is removed before signing and checking length',async
     process.env.FINEPRINT_GATEWAY_KEY=key
   }
 })
+test('contextual replies require a request slot but only reserve AI on provider fallback', async t=>{
+  const body=JSON.stringify({action:'analyse',question:{id:'ask:date'}})
+  const call=t.mock.method(globalThis,'fetch',async url=>url.startsWith(backend)
+    ? Response.json({usage:null}):Response.json({result:1}))
+  assert.equal((await send('reply',body))[0],200)
+  const [request,local]=call.mock.calls
+  assert.equal(JSON.parse(request.arguments[1].body).at(-2),0)
+  assert.equal(local.arguments[0],backend+'/scope/reply-local')
+  assert.equal(local.arguments[1].headers['X-Fineprint-Gateway'],key)
+  assert.equal(call.mock.callCount(),2)
+  for (const allowed of [0,1]) {
+    call.mock.resetCalls()
+    call.mock.mockImplementation(async (url,args)=>{
+      if(url.endsWith('/reply-local')) return Response.json({}, {status:428})
+      if(url.startsWith(backend))return Response.json({usage:{}})
+      return Response.json({result:JSON.parse(args.body).at(-2) ? allowed : 1})
+    })
+    assert.equal((await send('reply',body))[0],allowed?200:429)
+    assert.equal(JSON.parse(call.mock.calls[2].arguments[1].body).at(-2),1)
+    assert.equal(call.mock.callCount(),allowed?4:3)
+    if(allowed) assert.equal(call.mock.calls[3].arguments[0],backend+'/scope/reply')
+  }
+})

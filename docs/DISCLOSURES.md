@@ -74,3 +74,7 @@ Codex assisted with a local title fallback and regression tests. The frontend re
 ### CP-12 gateway repair
 
 Codex assisted with production diagnostics, configuration whitespace handling and Redis reservation refunds. Authentication diagnostics record only fixed check names and booleans. The gateway releases only its own AI reservation on explicit backend access denial. The per-client request limit remains charged. No new services or libraries.
+
+### Branding patch
+
+Codex updated the wordmark and browser title and adapted the existing Lucide GitFork geometry for the transparent favicon. The SVG includes the Lucide ISC notice.

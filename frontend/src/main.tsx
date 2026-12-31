@@ -87,7 +87,7 @@ function Wordmark() {
   return (
     <span className="wordmark">
       <GitFork size={23} strokeWidth={1.7} />
-      Fineprint<span>.</span>
+      fineprint<span>.</span>
     </span>
   )
 }

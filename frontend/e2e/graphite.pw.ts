@@ -97,3 +97,32 @@ test('Graphite disclosure, lift, filtering, questions and timeline', async ({
   await expect(p.getByLabel('Client reply')).toBeInViewport()
   await shot('mobile')
 })
+
+test('lowercase branding and transparent branch favicon', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('fineprint.')
+  const mark = page.locator('.wordmark')
+  await expect(mark).toHaveText('fineprint.')
+  const icon = page.locator('link[rel="icon"]')
+  await expect(icon).toHaveAttribute('href', '/favicon.svg')
+  for (const size of [16, 32]) {
+    const pixels = await icon.evaluate(async (link, size) => {
+      const image = new Image(size, size)
+      image.src = (link as HTMLLinkElement).href
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0, size, size)
+      const data = ctx.getImageData(0, 0, size, size).data
+      return { corner: data[3], opaque: data.filter((v, i) => i % 4 === 3 && v > 160).length }
+    }, size)
+    expect(pixels.corner).toBe(0)
+    expect(pixels.opaque).toBeGreaterThan(size)
+  }
+  await page.getByRole('button', { name: 'Willow Bakery', exact: true }).click()
+  await expect(page.locator('.desk .wordmark')).toHaveText('fineprint.')
+  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await expect(page.locator('.library')).toBeVisible()
+  await expect(mark).toHaveText('fineprint.')
+})

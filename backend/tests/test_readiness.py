@@ -179,3 +179,28 @@ def test_material_edits_never_inherit_evidence(claim):
         n["requirement"] for n in result["workspace"]["nodes"] if n["id"] == "orders"
     )
     assert req["classification"] != "Confirmed" and req["evidence"] == []
+
+
+def test_denial_diagnostics_do_not_expose_headers(monkeypatch, caplog):
+    key = "private-test-value" * 3
+    origin = "https://private.example"
+    monkeypatch.setenv("FINEPRINT_MODE", "gateway")
+    monkeypatch.setenv("FINEPRINT_GATEWAY_KEY", key)
+    monkeypatch.setenv("FINEPRINT_ORIGIN", origin)
+    for headers, failure in [
+        (
+            [("origin", origin), ("x-fineprint-gateway", "wrong-test-value")],
+            "key_match",
+        ),
+        ([("origin", origin + "/"), ("x-fineprint-gateway", key)], "origin_match"),
+        ([("origin", origin)] * 2 + [("x-fineprint-gateway", key)], "one_origin"),
+        ([("origin", origin)] + [("x-fineprint-gateway", key)] * 2, "one_key"),
+    ]:
+        caplog.clear()
+        response = client.post("/scope/open", headers=headers, json={})
+        assert response.status_code == 403
+        assert response.json() == {"detail": "Access denied."}
+        assert f"'{failure}': False" in caplog.text
+        assert all(
+            value not in caplog.text for value in (key, origin, "wrong-test-value")
+        )

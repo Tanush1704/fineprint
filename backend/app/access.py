@@ -1,30 +1,41 @@
 """Deny public API use unless a trusted gateway authorises the request."""
 
+import logging
 import os
 from secrets import compare_digest
 
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("uvicorn.error")
 
 LOCAL = {"localhost", "127.0.0.1", "[::1]"}
 ORIGINS = {f"http://{host}:{port}" for host in LOCAL for port in (5173, 8000)}
 
 
 def allowed(request):
-    if os.getenv("FINEPRINT_MODE", "local") != "local":
+    mode = os.getenv("FINEPRINT_MODE", "local")
+    if mode != "local":
         key = os.getenv("FINEPRINT_GATEWAY_KEY", "")
         origin = os.getenv("FINEPRINT_ORIGIN", "")
-        return (
-            os.getenv("FINEPRINT_MODE") == "gateway"
-            and len(key) >= 32
-            and key.isascii()
-            and origin.startswith("https://")
-            and request.headers.getlist("origin") == [origin]
-            and compare_digest(
-                request.headers.get("x-fineprint-gateway", "").encode(), key.encode()
-            )
-        )
+        origins = request.headers.getlist("origin")
+        keys = request.headers.getlist("x-fineprint-gateway")
+        # Only fixed labels and booleans may enter production logs.
+        checks = {
+            "gateway_mode": mode == "gateway",
+            "key_configured": len(key) >= 32 and key.isascii(),
+            "origin_configured": origin.startswith("https://"),
+            "one_origin": len(origins) == 1,
+            "origin_match": origins == [origin],
+            "one_key": len(keys) == 1,
+            "key_match": len(keys) == 1
+            and compare_digest(keys[0].encode(), key.encode()),
+        }
+        if not all(checks.values()):
+            logger.warning("Fineprint gateway denied checks=%s", checks)
+            return False
+        return True
     peer = request.client.host if request.client else ""
-    return (
+    local = (
         peer in {"127.0.0.1", "::1", "testclient"}
         and request.url.hostname
         in {"localhost", "127.0.0.1", "::1", "test", "testserver"}
@@ -36,6 +47,9 @@ def allowed(request):
             )
         )
     )
+    if not local:
+        logger.warning("Fineprint gateway denied gateway_mode=False local_mode=True")
+    return local
 
 
 async def guard(request, call_next):

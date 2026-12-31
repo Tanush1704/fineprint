@@ -29,7 +29,17 @@ for i=1,n do
 end
 return 1`
 
-async function admit(env, ip, cost) {
+// Undo this request's AI reservation only on an explicit pre-inference denial.
+// Keep the IP request entry. Never refund ambiguous failures or timeouts.
+const release = `
+for i=2,4 do
+  for j=1,tonumber(ARGV[2]) do
+    redis.call('ZREM', KEYS[i], ARGV[3]..':'..j)
+  end
+end
+return 1`
+
+async function account(env, ip, cost, reservation, script = budget) {
   const url = env.UPSTASH_REDIS_REST_URL
   const token = env.UPSTASH_REDIS_REST_TOKEN
   if (!/^https:\/\/[a-z0-9-]+\.upstash\.io$/.test(url) || !token) throw Error()
@@ -39,7 +49,7 @@ async function admit(env, ip, cost) {
   const response = await fetch(url, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['EVAL', budget, 4, ...keys, Date.now(), cost, randomUUID()]),
+    body: JSON.stringify(['EVAL', script, 4, ...keys, Date.now(), cost, reservation]),
   })
   if (!response.ok) throw Error()
   const { result } = await response.json()
@@ -57,7 +67,8 @@ export default async function gateway(req, res) {
   const { FINEPRINT_BACKEND: base, FINEPRINT_ORIGIN: origin, FINEPRINT_GATEWAY_KEY: key } = process.env
   if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(base)) return fail(503, 'Service unavailable.')
   const [path, limit] = health ? ['/health', 0] : routes.get(route)
-  let body
+  let body, ip, cost
+  const reservation = randomUUID()
   const headers = {}
   if (!health) {
     if (!/^https:\/\/[a-z0-9.-]+$/.test(origin) || !key || key.length < 32)
@@ -66,7 +77,7 @@ export default async function gateway(req, res) {
       return fail(403, 'Access denied.')
     if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
       return fail(415, 'Send JSON.')
-    const ip = req.headers['x-vercel-forwarded-for']
+    ip = req.headers['x-vercel-forwarded-for']
     if (!isIP(ip || '')) return fail(403, 'Unknown client.')
     try {
       const chunks = []
@@ -78,10 +89,10 @@ export default async function gateway(req, res) {
       }
       body = Buffer.concat(chunks)
       const data = JSON.parse(body.toString('utf8'))
-      const cost = route === 'verified' ? 3 :
+      cost = route === 'verified' ? 3 :
         (route === 'reply' && data.action === 'analyse') ||
         (route === 'interpretations' && data.action === 'explore') ? 1 : 0
-      if (!await admit(process.env, ip, cost))
+      if (!await account(process.env, ip, cost, reservation))
         return fail(429, 'Shared limit reached. Retry later or open a labelled synthetic demo.')
     } catch (error) {
       return error instanceof SyntaxError ? fail(400, 'Invalid data.') : fail(503, 'Gateway busy. Retry later.')
@@ -97,6 +108,18 @@ export default async function gateway(req, res) {
     if (!upstream.headers.get('content-type')?.startsWith('application/json'))
       return fail(503, 'Server starting. Retry shortly.')
     const data = await upstream.json()
+    if (upstream.status === 403 && data.detail === 'Access denied.') {
+      console.warn('Fineprint upstream authentication denied')
+      if (cost) {
+        try {
+          if (!await account(process.env, ip, cost, reservation, release))
+            console.warn('Fineprint reservation release refused')
+        } catch {
+          console.warn('Fineprint reservation release unavailable')
+        }
+      }
+      return fail(403, 'Access denied.')
+    }
     if (health) return upstream.ok && data.status === 'ok' ? res.status(200).json({status:'ok'}) : fail(503, 'Unavailable.')
     if (!upstream.ok && typeof data.detail !== 'string') return fail(502, 'Request failed. Retry later.')
     return res.status(upstream.status).json(data)

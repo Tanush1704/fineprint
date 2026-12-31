@@ -88,3 +88,16 @@ test('ambiguous upstream errors retain AI reservations',async t=>{
   assert.equal((await send('verified'))[0],503)
   assert.equal(call.mock.callCount(),2)
 })
+test('configuration padding is removed before signing and checking length',async t=>{
+  const call=t.mock.method(globalThis,'fetch',async ()=>Response.json({result:1}))
+  try {
+    process.env.FINEPRINT_GATEWAY_KEY=' '+key+'\r\n'
+    assert.equal((await send('verified'))[0],200)
+    assert.equal(call.mock.calls[1].arguments[1].headers['X-Fineprint-Gateway'],key)
+    process.env.FINEPRINT_GATEWAY_KEY='x'.repeat(31)+'\n'
+    assert.equal((await send('verified'))[0],503)
+    assert.equal(call.mock.callCount(),2)
+  } finally {
+    process.env.FINEPRINT_GATEWAY_KEY=key
+  }
+})

@@ -70,3 +70,7 @@ Codex assisted with verification grammar, question ranking, contextual replies, 
 ### CP-11.4 project naming patch
 
 Codex assisted with a local title fallback and regression tests. The frontend reads the initial request and verified deliverable from the existing response. Naming adds no provider calls or dependencies. Manual titles and saved projects retain their names.
+
+### CP-12 gateway repair
+
+Codex assisted with production diagnostics, configuration whitespace handling and Redis reservation refunds. Authentication diagnostics record only fixed check names and booleans. The gateway releases only its own AI reservation on explicit backend access denial. The per-client request limit remains charged. No new services or libraries.

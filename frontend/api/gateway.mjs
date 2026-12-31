@@ -39,11 +39,11 @@ for i=2,4 do
 end
 return 1`
 
-async function account(env, ip, cost, reservation, script = budget) {
+async function account(env, ip, cost, reservation, key, script = budget) {
   const url = env.UPSTASH_REDIS_REST_URL
   const token = env.UPSTASH_REDIS_REST_TOKEN
   if (!/^https:\/\/[a-z0-9-]+\.upstash\.io$/.test(url) || !token) throw Error()
-  const id = createHmac('sha256', env.FINEPRINT_GATEWAY_KEY).update(ip).digest('hex')
+  const id = createHmac('sha256', key).update(ip).digest('hex')
   const prefix = '{fineprint}:'
   const keys = ['requests:' + id, 'ai:' + id, 'minute', 'day'].map(k => prefix + k)
   const response = await fetch(url, {
@@ -64,14 +64,15 @@ export default async function gateway(req, res) {
   const health = route === 'health'
   if (!health && !routes.has(route)) return fail(404, 'Unknown operation.')
   if (req.method !== (health ? 'GET' : 'POST')) return fail(405, 'Wrong method.')
-  const { FINEPRINT_BACKEND: base, FINEPRINT_ORIGIN: origin, FINEPRINT_GATEWAY_KEY: key } = process.env
+  const { FINEPRINT_BACKEND: base, FINEPRINT_ORIGIN: origin, FINEPRINT_GATEWAY_KEY: rawKey } = process.env
+  const key = (rawKey || '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
   if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(base)) return fail(503, 'Service unavailable.')
   const [path, limit] = health ? ['/health', 0] : routes.get(route)
   let body, ip, cost
   const reservation = randomUUID()
   const headers = {}
   if (!health) {
-    if (!/^https:\/\/[a-z0-9.-]+$/.test(origin) || !key || key.length < 32)
+    if (!/^https:\/\/[a-z0-9.-]+$/.test(origin) || !/^[\x20-\x7e]{32,}$/.test(key))
       return fail(503, 'Gateway unavailable.')
     if (req.headers.origin !== origin || req.headers.host !== new URL(origin).host)
       return fail(403, 'Access denied.')
@@ -92,7 +93,7 @@ export default async function gateway(req, res) {
       cost = route === 'verified' ? 3 :
         (route === 'reply' && data.action === 'analyse') ||
         (route === 'interpretations' && data.action === 'explore') ? 1 : 0
-      if (!await account(process.env, ip, cost, reservation))
+      if (!await account(process.env, ip, cost, reservation, key))
         return fail(429, 'Shared limit reached. Retry later or open a labelled synthetic demo.')
     } catch (error) {
       return error instanceof SyntaxError ? fail(400, 'Invalid data.') : fail(503, 'Gateway busy. Retry later.')
@@ -112,7 +113,7 @@ export default async function gateway(req, res) {
       console.warn('Fineprint upstream authentication denied')
       if (cost) {
         try {
-          if (!await account(process.env, ip, cost, reservation, release))
+          if (!await account(process.env, ip, cost, reservation, key, release))
             console.warn('Fineprint reservation release refused')
         } catch {
           console.warn('Fineprint reservation release unavailable')

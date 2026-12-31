@@ -204,3 +204,19 @@ def test_denial_diagnostics_do_not_expose_headers(monkeypatch, caplog):
         assert all(
             value not in caplog.text for value in (key, origin, "wrong-test-value")
         )
+
+
+def test_gateway_normalizes_configuration_only(monkeypatch):
+    key = "k" * 32
+    origin = "https://review.example"
+    monkeypatch.setenv("FINEPRINT_MODE", "gateway")
+    monkeypatch.setenv("FINEPRINT_ORIGIN", origin)
+    monkeypatch.setenv("FINEPRINT_GATEWAY_KEY", " " + key + "\r\n")
+    headers = {"origin": origin, "x-fineprint-gateway": key}
+    assert client.post("/scope/open", json={}, headers=headers).status_code == 422
+    for invalid in (" " + key, key.lower() + "x", key.upper()):
+        headers["x-fineprint-gateway"] = invalid
+        assert client.post("/scope/open", json={}, headers=headers).status_code == 403
+    monkeypatch.setenv("FINEPRINT_GATEWAY_KEY", key[:-1] + "\n")
+    headers["x-fineprint-gateway"] = key[:-1]
+    assert client.post("/scope/open", json={}, headers=headers).status_code == 403

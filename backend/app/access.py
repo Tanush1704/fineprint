@@ -15,14 +15,16 @@ ORIGINS = {f"http://{host}:{port}" for host in LOCAL for port in (5173, 8000)}
 def allowed(request):
     mode = os.getenv("FINEPRINT_MODE", "local")
     if mode != "local":
-        key = os.getenv("FINEPRINT_GATEWAY_KEY", "")
+        # Environment editors may append a newline. Only normalize configuration,
+        # never the untrusted incoming header. Check strength after trimming.
+        key = os.getenv("FINEPRINT_GATEWAY_KEY", "").strip(" \t\r\n")
         origin = os.getenv("FINEPRINT_ORIGIN", "")
         origins = request.headers.getlist("origin")
         keys = request.headers.getlist("x-fineprint-gateway")
         # Only fixed labels and booleans may enter production logs.
         checks = {
             "gateway_mode": mode == "gateway",
-            "key_configured": len(key) >= 32 and key.isascii(),
+            "key_configured": len(key) >= 32 and key.isascii() and key.isprintable(),
             "origin_configured": origin.startswith("https://"),
             "one_origin": len(origins) == 1,
             "origin_match": origins == [origin],
